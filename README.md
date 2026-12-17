@@ -5,20 +5,29 @@ event standings with decklists, and the Year End qualifying-points race.
 
 ## How the data gets here
 
-The page reads three tabs of the **Canlander QC - Public Reporting Data** Google Sheet, published to
-the web as CSV (Public Results, Public Events, Public QP). That sheet imports from the private
-database, so the site updates on its own after each event is entered — there is nothing to rebuild.
+The page loads `data.json`, a snapshot of three tabs of the **Canlander QC - Public Reporting Data**
+Google Sheet (Public Results, Public Events, Public QP), published to the web as CSV. Visitors never
+wait on Google, so the page opens instantly.
 
-If Google can't be reached, the page falls back to `data.json`, a snapshot of the same three tabs.
-It only needs refreshing if you want the fallback to be current.
+The snapshot is refreshed by the **Update data** GitHub Action:
+
+- **Automatically** on Monday and Thursday evenings (Toronto time).
+- **By hand** whenever you like: open the repository's **Actions** tab, pick **Update data** on the
+  left, click **Run workflow**, then **Run workflow** again. The site shows the new data a minute or
+  two after it finishes.
+
+If nothing changed in the sheet, the run does nothing. The page footer shows the date of the last update.
 
 ## Files
 
 - `index.html` — the whole site (layout, styles and code in one file)
-- `data.json` — fallback snapshot
+- `data.json` — the data snapshot (written by the Action; don't edit by hand)
+- `scripts/update_data.py` — fetches the sheet and writes `data.json`
+- `.github/workflows/update-data.yml` — the schedule and the manual button
 - `.nojekyll` — tells GitHub Pages to serve the files as they are
 
-## Changing the data source
+## Changing the data source or schedule
 
-The CSV links are near the top of the script in `index.html` (`PUB` and `CSV`). If a tab is
-re-published, its `gid` number may change; update it there.
+The CSV links are at the top of `scripts/update_data.py` (`PUB` and `TABS`). If a tab is
+re-published, its `gid` number may change; update it there. The schedule is the `cron` line in the
+workflow file (times are UTC).

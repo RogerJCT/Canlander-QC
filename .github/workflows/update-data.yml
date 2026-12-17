@@ -1,0 +1,41 @@
+name: Update data
+
+# Refreshes data.json from the published Google Sheet.
+# Runs Monday and Thursday evenings (Toronto time), and on demand:
+# Actions tab -> "Update data" -> "Run workflow".
+on:
+  schedule:
+    - cron: "0 4 * * 2,5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency: update-data
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch the sheet
+        run: python scripts/update_data.py
+      - name: Commit and publish if changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet data.json; then
+            echo "Nothing to publish."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          git commit -m "Update data snapshot"
+          git push
+          # Pushes made by this workflow don't start a Pages build on their own, so ask for one.
+          gh api -X POST "repos/${{ github.repository }}/pages/builds"

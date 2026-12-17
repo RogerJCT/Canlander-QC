@@ -73,11 +73,8 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 
 <script>
 {
-// Live data: the "Publish to web" CSV links of the Canlander QC - Public Reporting Data sheet.
-// If Google can't be reached (or the page runs where outside requests are blocked), the page
-// falls back to data.json, a snapshot kept beside it.
-const PUB='https://docs.google.com/spreadsheets/d/e/2PACX-1vSH1oxwv70TBvK4br8ASHgIcx7KxRyUG9egnMYezDov-PZj8K5nHGOuf1IBiIOlaCwa5oQrj8qqStvP/pub?single=true&output=csv&gid=';
-const CSV={results:PUB+'0',events:PUB+'51212',qp:PUB+'1636738501'};
+// Data: data.json, a snapshot of the published Canlander QC - Public Reporting Data sheet.
+// It is refreshed twice a week (or on demand) by .github/workflows/update-data.yml.
 const SERIES={ALTF4:['ALT-F4','var(--alt)'],DDM:['DDM','var(--ddm)'],SG:['SG','var(--sg)'],YE:['Year End','var(--ye)']};
 const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const $=s=>document.querySelector(s);
@@ -88,7 +85,6 @@ const sTag=s=>'<span class="tag" style="background:'+(SERIES[s]?.[1]||'var(--mut
 const pips=c=>String(c||'').split(',').map(x=>x.trim()).filter(x=>'WUBRGC'.includes(x)&&x).map(x=>'<span class="pip" title="'+x+'" style="background:var(--'+x+')"></span>').join('')||'<span class="mute">–</span>';
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 
-function parseCSV(t){const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}if(f!==''||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(v=>v!==''))}
 const objs=g=>{const [h,...b]=g;return b.map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]??''])))};
 
 let R=[],E=[],Q=[],P=new Map(),asOf='';
@@ -194,16 +190,10 @@ route.first=true;
 document.addEventListener('click',e=>{const t=e.target.closest('[data-go]');if(t&&!e.target.closest('a'))location.hash=t.dataset.go});
 document.addEventListener('keydown',e=>{const t=e.target.closest?.('[data-go]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();location.hash=t.dataset.go}});
 addEventListener('hashchange',route);
-async function load(){
- try{
-  const [r,e,q]=await Promise.all([CSV.results,CSV.events,CSV.qp].map(u=>fetch(u,{cache:'no-store'}).then(x=>{if(!x.ok)throw Error(x.status);return x.text()}).then(parseCSV)));
-  if(r.length<2||e.length<2)throw Error('empty sheet');
-  return {results:r,events:e,qp:q,asOf:today(),live:true};
- }catch(err){
-  return fetch('data.json').then(x=>{if(!x.ok)throw Error(x.status);return x.json()});
- }
+function load(){
+ return fetch('data.json').then(x=>{if(!x.ok)throw Error(x.status);return x.json()});
 }
-load().then(d=>{prepare(d);$('#foot').textContent='Results from Canlander QC events'+(d.live?', read live from the results sheet':', snapshot of '+(d.asOf?fmtDate(d.asOf):'recent data'))+'. Win % counts match wins over matches played; draws count as matches.';route()})
+load().then(d=>{prepare(d);$('#foot').textContent='Results from Canlander QC events'+(d.asOf?', updated '+fmtDate(d.asOf):'')+'. Win % counts match wins over matches played; draws count as matches.';route()})
  .catch(err=>{$('#hero').innerHTML='<h1>Canlander QC metagame</h1><p>The results could not be loaded ('+esc(err.message)+'). Try again in a moment.</p>'});
 }
 </script>
