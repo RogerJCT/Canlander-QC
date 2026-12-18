@@ -1,5 +1,5 @@
 
-// Canlander v4.1 RC2.4 — an entry may carry two archetypes ("Combo / Control"), counted half to each in shares.
+// Canlander v4.1 RC2.5 — the sheet dashboards are retired (the website shows the stats). RC2.4: an entry may carry two archetypes ("Combo / Control"), counted half to each in shares.
 // RC2.3: series rules read from the Series sheet (adds Year End, prefix YE-). Builds on RC2.2.
 // Existing RC1 audit history is retained.
 function onOpen(){SpreadsheetApp.getUi().createMenu('Canlander')
@@ -7,7 +7,7 @@ function onOpen(){SpreadsheetApp.getUi().createMenu('Canlander')
 .addSeparator().addItem('Preview consolidation','previewConsolidation').addItem('Apply consolidation','applyConsolidation')
 .addSeparator().addItem('Load record','loadRecord').addItem('Preview correction','previewCorrection').addItem('Apply correction','applyCorrection')
 .addSeparator().addItem('Preview archetype change','previewArchetype').addItem('Apply archetype change','applyArchetype')
-.addSeparator().addItem('Apply chart palettes','applyChartPalettesRC2').addItem('Validate database','validateDatabase').addItem('Show maintenance sheets','showMaintenance').addItem('Hide maintenance sheets','hideMaintenance').addItem('Open editor guide','openEditorGuide').addToUi();}
+.addSeparator().addItem('Validate database','validateDatabase').addItem('Show maintenance sheets','showMaintenance').addItem('Hide maintenance sheets','hideMaintenance').addItem('Open editor guide','openEditorGuide').addToUi();}
 function db_(){const s=SpreadsheetApp.getActiveSpreadsheet();return n=>{const t=s.getSheetByName(n);if(!t)throw Error('Missing sheet: '+n);return t;};}
 function rows_(s,n){return s.getLastRow()<2?[]:s.getRange(2,1,s.getLastRow()-1,n).getValues().filter(r=>r[0]!=='' );}
 function cleanName_(s){return String(s??'').normalize('NFC').replace(/[-–—]/g,' ').replace(/[\p{P}\p{S}\p{Cf}]/gu,'').trim().replace(/\s+/g,' ');}
@@ -20,15 +20,9 @@ function setupCanlander(){const get=db_(), ss=SpreadsheetApp.getActiveSpreadshee
  const names=rows_(p,2).map(x=>x[1]).sort(), decks=[...new Set(rows_(r,4).map(x=>x[3]).filter(Boolean))].sort();
  function list(range,items,strict){if(items.length)range.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(items,true).setAllowInvalid(!strict).build());}
  list(e.getRange('A10:A109'),names,false);ensureEntryChecks_();list(e.getRange('B10:B109'),decks,false);list(e.getRange('C10:C109'),archOptionsRC24_(activeArches_()),true);list(r.getRange('E2:E'),archOptionsRC24_(activeArches_()),false);list(e.getRange('B2'),activeSeries_(),true);list(e.getRange('B6'),['Recorded field','Recorded finishers','Partial','No results'],true);
- list(get('Player Dashboard').getRange('D2'),rows_(p,2).map(x=>x[1]+' ('+x[0]+')').sort(),true);list(get('Event Dashboard').getRange('D2'),rows_(ev,4).map(x=>x[3]+' | '+Utilities.formatDate(x[2],ss.getSpreadsheetTimeZone(),'yyyy-MM-dd')+' ('+x[0]+')'),true); r.getRange('M2:M').setNumberFormat('@');refreshMaintenanceLists_();
- // Do not modify existing dashboard formulas or visual styling.
+ r.getRange('M2:M').setNumberFormat('@');refreshMaintenanceLists_();
  const data=rows_(r,16), last=lastIdRow_(r);space_(r,last);if(last>1){const fs=[];for(let i=2;i<=last;i++)fs.push([`=IF(B${i}="","",IFERROR(VLOOKUP(B${i},Events!$A$2:$C,2,FALSE),""))`,`=IF(B${i}="","",IFERROR(VLOOKUP(B${i},Events!$A$2:$C,3,FALSE),""))`,`=IF(C${i}="","",IFERROR(VLOOKUP(C${i},Players!$A$2:$B,2,FALSE),""))`,`=IF(AND(P${i}="Yes",COUNT(G${i}:I${i})=3),SUM(G${i}:I${i}),0)`,`=IF(T${i}>0,G${i},0)`,`=IF(T${i}>0,H${i},0)`,`=IF(T${i}>0,I${i},0)`]);r.getRange(2,17,fs.length,7).setFormulas(fs);r.getRange(2,18,fs.length,1).setNumberFormat('yyyy-mm-dd');}
- // Color analytics are derived only from included entries with known color labels.
- let c=ss.getSheetByName('Color Analytics')||ss.insertSheet('Color Analytics');c.clearContents();// Columns B:E keep their RC2.2 positions (ALTF4, DDM, SG, All recorded); later series are appended to the right.
- const legacy=['ALTF4','DDM','SG'],colHeads=['Color',...legacy,'All recorded',...[...seriesRules_().keys()].filter(x=>!legacy.includes(x))],lastCol=colHeads.length;c.getRange(1,1,1,lastCol).setValues([colHeads]);
- ['W','U','B','R','G','C'].forEach((x,i)=>{let row=i+2;c.getRange(row,1).setValue(x);for(let j=2;j<=lastCol;j++){let col=String.fromCharCode(64+j), extra=colHeads[j-1]==='All recorded'?'':`,Results!Q2:Q,${col}$1`;c.getRange(row,j).setFormula(`=IFERROR(COUNTIFS(Results!P2:P,"Yes",Results!F2:F,"*"&$A${row}&"*"${extra})/COUNTIFS(Results!P2:P,"Yes",Results!F2:F,"<>"${extra}),"")`);}});c.getRange(2,2,6,lastCol-1).setNumberFormat('0.0%');c.getRange('A9').setValue('Share among included entries with known colors; DDM represents recorded finishers. C is colorless notation.');
- c.getRange('A11:D11').setValues([['Color combination','Entries','Matches','Win rate']]);c.getRange('A12').setFormula('=IFERROR(SORT(UNIQUE(FILTER(Results!F2:F,Results!P2:P="Yes",Results!F2:F<>""))),"")');
- for(let i=12;i<=75;i++){c.getRange(i,2,1,3).setFormulas([[`=IF(A${i}="","",COUNTIFS(Results!F2:F,A${i},Results!P2:P,"Yes"))`,`=IF(A${i}="","",SUMIFS(Results!T2:T,Results!F2:F,A${i},Results!P2:P,"Yes"))`,`=IFERROR(SUMIFS(Results!U2:U,Results!F2:F,A${i},Results!P2:P,"Yes")/C${i},"")`]]);}c.getRange('D12:D75').setNumberFormat('0.0%');SpreadsheetApp.flush();get('Overview').autoResizeRows(4,4);if(a.getRange('E1').getValue()==='Chart color')applyArchetypeColorsRC2_();try{refreshQpStandingsRC23_();}catch(e){console.error('QP refresh: '+e.message);const q=ss.getSheetByName('QP Standings');if(q)q.getRange(1,q.getLastColumn()+2).setValue('QP refresh failed: '+e.message+' — use Canlander > Refresh QP standings.');}onOpen();}
+ SpreadsheetApp.flush();try{refreshQpStandingsRC23_();}catch(e){console.error('QP refresh: '+e.message);const q=ss.getSheetByName('QP Standings');if(q)q.getRange(1,q.getLastColumn()+2).setValue('QP refresh failed: '+e.message+' — use Canlander > Refresh QP standings.');}onOpen();}
 function eventForm_(){const e=db_()('Event Entry');return {meta:e.getRange('B2:B7').getValues().flat(),records:e.getRange('A10:J109').getValues().filter(row=>row.some(x=>x!==''))};}
 function playerIndex_(players,aliases){const index=new Map(),active=new Set(players.map(x=>x[0]));const add=(name,id)=>{const k=key_(name);if(!k)return;if(!index.has(k))index.set(k,new Set());index.get(k).add(id);};players.forEach(x=>add(x[1],x[0]));aliases.forEach(x=>{if(x[2]&&active.has(x[2]))add(x[1],x[2]);});return index;}
 function resolvePlayer_(raw,index,players){const text=String(raw??'').trim(), label=text.match(/\((P\d+)\)$/);if(label||/^P\d+$/.test(text)){const pid=label?label[1]:text;const p=players.find(x=>x[0]===pid);if(!p)throw Error('Unknown player ID: '+pid);if(label&&key_(text.slice(0,label.index))!==key_(p[1]))throw Error('Player label does not match ID: '+pid);return pid;}const k=key_(text),ids=index.get(k);if(!k)throw Error('Every entry needs a player name.');if(ids&&ids.size>1)throw Error('Ambiguous player '+text+': '+[...ids].join(', ')+'. Enter the canonical player ID explicitly.');return ids?[...ids][0]:null;}
@@ -61,9 +55,11 @@ function records_(s,n){if(s.getLastRow()<2)return [];return s.getRange(2,1,s.get
 function findId_(s,n,id){const x=records_(s,n).filter(o=>String(o.v[0])===id);if(x.length!==1)throw Error('Expected one record for '+id);return x[0];}
 function list41_(range,items,strict){if(!items.length){range.clearDataValidations();return;}range.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(items,true).setAllowInvalid(!strict).build());}
 function refreshMaintenanceLists_(){const g=db_(),p=rows_(g('Players'),2),r=rows_(g('Results'),16),a=g('Administration'),op=a.getRange('B2').getValue();const names=p.map(x=>x[1]+' ('+x[0]+')').sort(),decks=[...new Set(r.map(x=>x[3]).filter(Boolean))].sort();list41_(a.getRange('B3:B4'),op==='Merge decks'?decks:names,false);list41_(g('Edit Records').getRange('B2'),['Result','Event','Add participant','Void event','Restore event'],true);list41_(g('Edit Records').getRange('B5'),p.map(x=>x[0]),true);list41_(g('Edit Records').getRange('B7'),archOptionsRC24_(activeArches_()),false);list41_(g('Archetype Manager').getRange('B3'),rows_(g('Archetypes'),4).map(x=>x[0]),true);list41_(g('Archetype Manager').getRange('B4'),activeArches_(),false);}
-function onEdit(e){if(!e||!e.range)return;const s=e.range.getSheet(),n=s.getName(),a=e.range;if(['Player Dashboard','Event Dashboard'].includes(n)&&a.getRow()<=2&&a.getLastRow()>=2&&a.getColumn()<=4&&a.getLastColumn()>=4){try{syncSelectedArchetypeChartRC22_(n);}catch(err){console.error('Chart palette refresh: '+err.message);try{e.source.toast('Chart colors could not synchronize. Use Canlander > Apply chart palettes.','Canlander',5);}catch(ignore){}}return;}if(n==='Administration'&&a.getColumn()<=2&&a.getLastColumn()>=2&&a.getRow()<=4&&a.getLastRow()>=2){s.getRange('B5').clearContent();if(a.getRow()===2){s.getRange('B3:B4').clearContent();refreshMaintenanceLists_();}}if(n==='Edit Records'&&a.getColumn()<=2&&a.getLastColumn()>=2&&a.getRow()<=21&&a.getLastRow()>=2){s.getRange('B22').clearContent();if(a.getRow()<=3)s.getRange('B4:B20').clearContent();}if(n==='Archetype Manager'&&a.getColumn()<=2&&a.getLastColumn()>=2&&a.getRow()<=6&&a.getLastRow()>=2)s.getRange('B7').clearContent();}
-const PUBLIC41_=['Start Here','Overview','QP Standings','Player Dashboard','Event Dashboard','Color Analytics','Player Lookup','Event Lookup','Results Lookup'];
-function showMaintenance(){const ss=SpreadsheetApp.getActive();ss.getSheets().forEach(s=>{if(!PUBLIC41_.includes(s.getName())&&!['Display Data','Chart Data','Audit Log v4.1 backup'].includes(s.getName()))s.showSheet();});}
+function onEdit(e){if(!e||!e.range)return;const s=e.range.getSheet(),n=s.getName(),a=e.range;if(n==='Administration'&&a.getColumn()<=2&&a.getLastColumn()>=2&&a.getRow()<=4&&a.getLastRow()>=2){s.getRange('B5').clearContent();if(a.getRow()===2){s.getRange('B3:B4').clearContent();refreshMaintenanceLists_();}}if(n==='Edit Records'&&a.getColumn()<=2&&a.getLastColumn()>=2&&a.getRow()<=21&&a.getLastRow()>=2){s.getRange('B22').clearContent();if(a.getRow()<=3)s.getRange('B4:B20').clearContent();}if(n==='Archetype Manager'&&a.getColumn()<=2&&a.getLastColumn()>=2&&a.getRow()<=6&&a.getLastRow()>=2)s.getRange('B7').clearContent();}
+const PUBLIC41_=['Start Here','QP Standings'];
+// Retired 2026-12-18: the website shows these stats. Kept hidden; Display Data also feeds Report Results.
+const RETIRED_SHEETS_=['Overview','Player Dashboard','Event Dashboard','Color Analytics','Player Lookup','Event Lookup','Results Lookup','Display Data','Chart Data','Audit Log v4.1 backup'];
+function showMaintenance(){const ss=SpreadsheetApp.getActive();ss.getSheets().forEach(s=>{if(!PUBLIC41_.includes(s.getName())&&!RETIRED_SHEETS_.includes(s.getName()))s.showSheet();});}
 function hideMaintenance(){const ss=SpreadsheetApp.getActive();ss.getSheetByName('Start Here').showSheet().activate();ss.getSheets().forEach(s=>{if(!PUBLIC41_.includes(s.getName()))s.hideSheet();});}
 function openEditorGuide(){const s=db_()('Editor Guide');s.showSheet().activate();}
 
@@ -193,141 +189,11 @@ if((rule?.match==='Required'||hasMatch)&&!ints(m,0))
 function validationRowsRC_(s,n){return s.getLastRow()<2?[]:s.getRange(2,1,s.getLastRow()-1,n).getValues().filter(r=>r.some(v=>v!==''));}
 function validateDatabase(){const lock=LockService.getDocumentLock();lock.waitLock(30000);let msg='';try{requireAuditRC_();const g=db_(),report=validationReportRC_(validationRowsRC_(g('Players'),2),validationRowsRC_(g('Events'),8),validationRowsRC_(g('Results'),16),rows_(g('Archetypes'),4),rows_(g('Player Aliases'),3),seriesRules_()),{counts,errors,warnings,info}=report,outcome=errors.length?'Failed':warnings.length?'Warnings':'Passed';const summary=counts.players+' players, '+counts.events+' events, '+counts.results+' stored results; '+errors.length+' errors, '+warnings.length+' warnings';auditRC_('Validate database',outcome,'','',summary,null,report,'','Read-only validation of source records');msg=outcome+': '+summary+'\n\n'+['Errors: '+(errors.slice(0,20).join('\n')||'None'),'Warnings: '+(warnings.slice(0,20).join('\n')||'None'),'Information: '+info.join('; ')].join('\n\n')+'\nFull findings are recorded in Audit Log.';}catch(e){msg='Validation stopped: '+e.message;rejectAuditRC_('Validate database','','',e.message,'');}finally{lock.releaseLock();}SpreadsheetApp.getUi().alert(msg);}
 
-function applyMTGChartColorsRC2_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const palette = [
-    '#F0E8D0', // White
-    '#2878B8', // Blue
-    '#29272F', // Black
-    '#C83D32', // Red
-    '#31834B', // Green
-    '#A6ADB5'  // Colorless
-  ];
-
-  const sheets = [
-    'Overview',
-    'Player Dashboard',
-    'Event Dashboard',
-    'Color Analytics'
-  ];
-
-  let updated = 0;
-
-  sheets.forEach(name => {
-    const sheet = ss.getSheetByName(name);
-    sheet.getCharts().forEach(chart => {
-      const title = String(
-        chart.getOptions().get('title') || ''
-      );
-
-      if (!/color frequency/i.test(title)) return;
-
-      const revised = chart.modify()
-        .setOption('colors', palette)
-        .setOption('pieSliceBorderColor', '#FFFFFF')
-        .setOption('sliceVisibilityThreshold', 0)
-        .build();
-
-      sheet.updateChart(revised);
-      updated++;
-    });
-  });
-
-  return updated;
-}
-
-
-function applyMTGChartColors(){SpreadsheetApp.getUi().alert('MTG palette applied to '+applyMTGChartColorsRC2_()+' charts.');}
+// Archetype colors, stored on the Archetypes sheet when an archetype is added or renamed.
 function pluralRC2_(n,s,p){return n+' '+(n===1?s:(p||s+'s'));}
 const ARCH_COLORS_RC2_=Object.freeze({'Aggro':'#E07A32','Midrange':'#B89B45','Combo':'#8654B3','Control':'#287F83','Tempo':'#C65B91','Other':'#8798AD','Test Mana Engine':'#8E6650'});
 const ARCH_EXTRA_RC2_=['#8E6650','#577B9A','#A76D47','#7171A5','#A47A91','#697D58','#8C9147','#9B5268'];
 function archetypeColorRC2_(name){if(Object.prototype.hasOwnProperty.call(ARCH_COLORS_RC2_,name))return ARCH_COLORS_RC2_[name];let hash=0;for(const c of String(name))hash=(Math.imul(hash,31)+c.codePointAt(0))>>>0;return ARCH_EXTRA_RC2_[hash%ARCH_EXTRA_RC2_.length];}
-function chartRegistryRC2_(){const a=db_()('Archetypes'),reg=rows_(a,5);if(reg.length>99)throw Error('Archetype chart capacity exceeded (99 registry rows). Expand chart sources before continuing.');return reg;}
-function initializeChartRegistryRC2_(){
- const g=db_(),a=g('Archetypes'),h=a.getRange('E1'),reg=chartRegistryRC2_();
- if(h.getValue()!==''&&h.getValue()!=='Chart color')throw Error('Archetypes E1 is occupied; review before initialization.');
- const records=records_(a,5);for(const o of records){if(o.v[4]!==''&&!/^#[0-9a-f]{6}$/i.test(String(o.v[4])))throw Error('Invalid chart color for '+o.v[0]);}
- const c=g('Chart Data'),plans=['A1','E1','I1'].map(addr=>{const cell=c.getRange(addr),original=cell.getFormula();if(original.includes('RC2 stable registry order'))return null;if(!original.startsWith('=IFERROR(QUERY('))throw Error('Unexpected chart source formula at Chart Data!'+addr);return {cell,formula:stableChartFormulaRC2_(original)};}).filter(Boolean);
- h.setValue('Chart color').setBackground('#3F4656').setFontColor('#FFFFFF').setFontWeight('bold').setNote('Edit a #RRGGBB hex color, then use Canlander > Apply chart palettes. Registry order drives stable chart slice positions.');a.setColumnWidth(5,125);
- const rule=SpreadsheetApp.newDataValidation().requireFormulaSatisfied('=OR(E2="",REGEXMATCH(TO_TEXT(E2),"^#[0-9A-Fa-f]{6}$"))').setAllowInvalid(false).build();
- a.getRange(2,5,a.getMaxRows()-1,1).setDataValidation(rule).setNumberFormat('@');
- records.forEach(o=>{const color=o.v[4]||archetypeColorRC2_(o.v[0]);const cell=a.getRange(o.row,5);if(o.v[4]==='')cell.setValue(color);paintArchetypeSwatchRC2_(cell,color);});
- // Retain original queries and their exact statistical scope. Reorder only the output
- // to the registry order, including zero-frequency categories for stable slice indexes.
- plans.forEach(({cell,formula})=>cell.setFormula(formula));
- SpreadsheetApp.flush();
-}
-function stableChartFormulaRC2_(original){return '=LET(marker,N("RC2 stable registry order"),registry,FILTER(Archetypes!A2:A,Archetypes!A2:A<>""),summary,'+original.slice(1)+',VSTACK({"Archetype","Share weight"},HSTACK(registry,MAP(registry,LAMBDA(category,IFERROR(SUM(FILTER(CHOOSECOLS(summary,2),CHOOSECOLS(summary,1)=category,SEQUENCE(ROWS(summary))>1)),0))))))';}
-function paintArchetypeSwatchRC2_(cell,color){const fg=(parseInt(color.slice(1,3),16)*0.299+parseInt(color.slice(3,5),16)*0.587+parseInt(color.slice(5,7),16)*0.114>145?'#202020':'#FFFFFF');if(cell.getBackground().toUpperCase()!==color.toUpperCase())cell.setBackground(color);if(cell.getFontColor().toUpperCase()!==fg.toUpperCase())cell.setFontColor(fg);}
-// RC2.1: map the palette to positive-frequency categories in displayed order.
-function visibleArchetypePaletteRC21_(data, colors){
- return data.filter(row=>row[0] && typeof row[1]==='number' && row[1]>0).map(row=>colors.get(row[0])||archetypeColorRC2_(row[0]));
-}
-function applyArchetypeColorsRC2_(onlySheet, verifiedData){
- const g=db_(),reg=chartRegistryRC2_(),colors=new Map(reg.map(x=>[x[0],/^#[0-9a-f]{6}$/i.test(String(x[4]))?String(x[4]):archetypeColorRC2_(x[0])]));let updated=0;
- if(!onlySheet)records_(g('Archetypes'),5).forEach(o=>paintArchetypeSwatchRC2_(g('Archetypes').getRange(o.row,5),colors.get(o.v[0])));
- SpreadsheetApp.flush();
- const sources={'Overview':'I2:J100','Player Dashboard':'A2:B100','Event Dashboard':'E2:F100'};
- for(const name of Object.keys(sources)){
-  if(onlySheet&&name!==onlySheet)continue;
-  const data=verifiedData&&onlySheet===name?verifiedData:g('Chart Data').getRange(sources[name]).getValues();
-  const palette=visibleArchetypePaletteRC21_(data,colors);
-  if(!palette.length)continue;
-  const s=g(name);for(const chart of s.getCharts()){
-   const title=String(chart.getOptions().get('title')||'');if(!/archetype/i.test(title))continue;
-   const slices={};palette.forEach((color,i)=>slices[i]={color});
-   s.updateChart(chart.modify().setNumHeaders(1).setOption('colors',palette).setOption('slices',slices).setOption('pieSliceBorderColor','#FFFFFF').setOption('sliceVisibilityThreshold',0).build());updated++;
-  }
- }return updated;
-}
-// RC2.2: do not color a selector-driven chart using stale helper values.
-// Derive expected counts independently from the included source records. The
-// player chart uses Jan 2026 onward; the event chart uses the selected event.
-function expectedArchetypeCountsRC22_(name,id,registry,results,events,tz){
- const counts=new Map(registry.map(x=>[x[0],0]));
- const eventDates=new Map(events.map(x=>[x[0],x[2]]));
- for(const x of results){
-  const parts=archPartsRC24_(x[4]).filter(a=>counts.has(a));
-  if(x[15]!=='Yes'||!parts.length)continue;
-  if(name==='Player Dashboard'){
-   if(x[2]!==id)continue;
-   const d=eventDates.get(x[1]);
-   if(!(d instanceof Date)||isNaN(d)||Utilities.formatDate(d,tz,'yyyy-MM-dd')<'2026-01-01')continue;
-  }else if(name==='Event Dashboard'){if(x[1]!==id)continue;}
-  else throw Error('Unsupported dashboard: '+name);
-  const w=1/archPartsRC24_(x[4]).length;parts.forEach(a=>counts.set(a,counts.get(a)+w));
- }
- return Array.from(counts.entries());
-}
-function chartCountsMatchRC22_(actual,expected){
- const populated=actual.filter(x=>x[0]!==''&&x[0]!=null);
- return populated.length===expected.length&&populated.every((x,i)=>x[0]===expected[i][0]&&typeof x[1]==='number'&&Math.abs(x[1]-expected[i][1])<1e-9);
-}
-function syncSelectedArchetypeChartRC22_(name){
- const lock=LockService.getDocumentLock();
- if(!lock.tryLock(5000))throw Error('Workbook is busy; retry palette refresh.');
- try{
-  const g=db_(),s=g(name),selector=s.getRange('D2'),label=selector.getDisplayValue(),id=extractId_(label);
-  if(!id)return 0;
-  const registry=chartRegistryRC2_(),expected=expectedArchetypeCountsRC22_(name,id,registry,rows_(g('Results'),16),rows_(g('Events'),8),SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone());
-  const source=g('Chart Data').getRange(name==='Player Dashboard'?'A2:B100':'E2:F100');
-  // A stable expected count check is stronger than merely sleeping or testing
-  // the selected ID cell, which may update before the dependent query.
-  for(let attempt=0;attempt<12;attempt++){
-   SpreadsheetApp.flush();
-   if(selector.getDisplayValue()!==label)return 0; // newer edit takes precedence
-   const actual=source.getValues();
-   if(chartCountsMatchRC22_(actual,expected)){
-    if(selector.getDisplayValue()!==label)return 0;
-    return applyArchetypeColorsRC2_(name,actual);
-   }
-   if(attempt<11)Utilities.sleep(250);
-  }
-  // Never apply a palette calculated from an unverified previous selection.
-  throw Error('Chart data did not finish recalculating; use Apply chart palettes.');
- }finally{lock.releaseLock();}
-}
-function applyChartPalettesRC2(){const lock=LockService.getDocumentLock();lock.waitLock(30000);let msg;try{requireAuditRC_();initializeChartRegistryRC2_();const a=applyArchetypeColorsRC2_(),m=applyMTGChartColorsRC2_();msg='Chart palettes refreshed. Archetype charts changed: '+a+'; MTG charts updated: '+m+'.';}catch(e){msg='Chart palette update stopped: '+e.message;}finally{lock.releaseLock();}SpreadsheetApp.getUi().alert(msg);}
 
 // RC2.3: Year End qualifying points (QP). Seasons are calendar years from 2026.
 // ALTF4: 1 QP to the best match record of each event (3 per win, 1 per draw). If several players share
