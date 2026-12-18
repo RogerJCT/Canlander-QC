@@ -10,11 +10,15 @@ import io
 import json
 import pathlib
 import sys
+import urllib.error
 import urllib.request
 
-PUB = ("https://docs.google.com/spreadsheets/d/e/2PACX-1vSH1oxwv70TBvK4br8ASHgIcx7KxRyUG9egnMYezDov-PZj8K5nHGOuf1IBiIOlaCwa5oQrj8qqStvP"
+PUB = ("https://docs.google.com/spreadsheets/d/e/2PACX-1vTvgiQaszgUUVkSVuy_f6r9yD9aeG5m3dE4NvdcX9TD1LoLqD7MgOvRxzhj4XPJaVfFroH4wr9hs3ry"
        "/pub?single=true&output=csv&gid=")
-TABS = {"results": "0", "events": "51212", "qp": "1636738501"}
+# Tabs of the Canlander Stats Database published to the web: Report Results, Report Events, QP Standings.
+TABS = {"results": "51201", "events": "51202", "qp": "550569136"}
+# A private tab (the raw Results sheet). If it can be downloaded, the whole database is published.
+PRIVATE_CHECK_GID = "721448203"
 OUT = pathlib.Path(__file__).resolve().parent.parent / "data.json"
 
 
@@ -25,7 +29,19 @@ def fetch(gid):
     return rows
 
 
+def private_tab_exposed():
+    try:
+        with urllib.request.urlopen(PUB + PRIVATE_CHECK_GID, timeout=60) as r:
+            return "text/csv" in r.headers.get("Content-Type", "")
+    except urllib.error.HTTPError:
+        return False
+
+
 def main():
+    if private_tab_exposed():
+        sys.exit("The whole database is published to the web, not just the three report tabs. "
+                 "In the database: File > Share > Publish to web > Published content & settings, "
+                 "tick only Report Results, Report Events and QP Standings.")
     new = {name: fetch(gid) for name, gid in TABS.items()}
     for name in ("results", "events"):
         if len(new[name]) < 2:

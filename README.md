@@ -5,8 +5,9 @@ profiles, event standings with decklists, and the Year End qualifying-points rac
 
 ## How the data gets here
 
-The page loads `data.json`, a snapshot of three tabs of the **Canlander QC - Public Reporting Data**
-Google Sheet (Public Results, Public Events, Public QP), published to the web as CSV. Visitors never
+The page loads `data.json`, a snapshot of three tabs of the **Canlander Stats Database v4.1**
+(Report Results, Report Events, QP Standings), published to the web as CSV. Only those three tabs
+are published; the update fails on purpose if the whole database ever is. Visitors never
 wait on Google, so the page opens instantly.
 
 The snapshot is refreshed by the **Update data** GitHub Action:
