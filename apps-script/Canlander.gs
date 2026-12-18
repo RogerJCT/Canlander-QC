@@ -1,14 +1,13 @@
 
 // Canlander v4.1 RC2.4 — an entry may carry two archetypes ("Combo / Control"), counted half to each in shares.
 // RC2.3: series rules read from the Series sheet (adds Year End, prefix YE-). Builds on RC2.2.
-// Install on a COPY of the workbook first. Run Canlander > Initialize RC2 once after installing; it fills Series D:H and adds YE.
 // Existing RC1 audit history is retained.
 function onOpen(){SpreadsheetApp.getUi().createMenu('Canlander')
 .addItem('Submit event','submitCanlanderEvent').addItem('Register new players and submit','confirmRegistrationAndSubmit').addItem('Refresh statistics and lists','setupCanlander').addItem('Refresh QP standings','refreshQpStandings')
 .addSeparator().addItem('Preview consolidation','previewConsolidation').addItem('Apply consolidation','applyConsolidation')
 .addSeparator().addItem('Load record','loadRecord').addItem('Preview correction','previewCorrection').addItem('Apply correction','applyCorrection')
 .addSeparator().addItem('Preview archetype change','previewArchetype').addItem('Apply archetype change','applyArchetype')
-.addSeparator().addItem('Initialize RC2','initializeReleaseCandidate').addItem('Apply chart palettes','applyChartPalettesRC2').addItem('Validate database','validateDatabase').addItem('Show maintenance sheets','showMaintenance').addItem('Hide maintenance sheets','hideMaintenance').addItem('Open editor guide','openEditorGuide').addToUi();}
+.addSeparator().addItem('Apply chart palettes','applyChartPalettesRC2').addItem('Validate database','validateDatabase').addItem('Show maintenance sheets','showMaintenance').addItem('Hide maintenance sheets','hideMaintenance').addItem('Open editor guide','openEditorGuide').addToUi();}
 function db_(){const s=SpreadsheetApp.getActiveSpreadsheet();return n=>{const t=s.getSheetByName(n);if(!t)throw Error('Missing sheet: '+n);return t;};}
 function rows_(s,n){return s.getLastRow()<2?[]:s.getRange(2,1,s.getLastRow()-1,n).getValues().filter(r=>r[0]!=='' );}
 function cleanName_(s){return String(s??'').normalize('NFC').replace(/[-–—]/g,' ').replace(/[\p{P}\p{S}\p{Cf}]/gu,'').trim().replace(/\s+/g,' ');}
@@ -78,12 +77,6 @@ function loadRecordFieldsRC2_(){const g=db_(),s=g('Edit Records'),[op,ref]=s.get
 // RC2.3: series rules live on the Series sheet, so a new series is a data change rather than a code change.
 // Existing series keep their RC2.2 behaviour, except that DDM may now use Recorded field (full Swiss records).
 const SERIES_HEADERS_RC23_=['Series ID','Name','Reporting','ID prefix','Status','Match record','Placement','Allowed coverage'];
-const SERIES_DEFAULTS_RC23_=Object.freeze({
- ALTF4:['ALT-','Active','Required','Optional','Recorded field, Recorded finishers, Partial'],
- DDM:['DDM-','Active','Optional','Required','Recorded field, Recorded finishers, Partial'],
- SG:['SG-','Active','Optional','Optional','Recorded field, Recorded finishers, Partial, No results'],
- YE:['YE-','Active','Required','Required','Recorded field, Partial']});
-const SERIES_NEW_RC23_=[['YE','Year End Championship','Swiss + top 8; annual']];
 const COVERAGE_RC23_=['Recorded field','Recorded finishers','Partial','No results'];
 function parseSeriesRulesRC23_(rows){
  const map=new Map(),prefixes=new Set();
@@ -100,32 +93,9 @@ function parseSeriesRulesRC23_(rows){
  if(!map.size)throw Error('No series are defined.');
  return map;
 }
-function seriesRules_(){const s=db_()('Series');if(JSON.stringify(s.getRange(1,1,1,8).getValues()[0])!==JSON.stringify(SERIES_HEADERS_RC23_))throw Error('Series rules are not set up. Run Canlander > Initialize RC2.');return parseSeriesRulesRC23_(rows_(s,8));}
+function seriesRules_(){const s=db_()('Series');if(JSON.stringify(s.getRange(1,1,1,8).getValues()[0])!==JSON.stringify(SERIES_HEADERS_RC23_))throw Error('Series rules are not set up: the Series sheet headers have changed.');return parseSeriesRulesRC23_(rows_(s,8));}
 function seriesRule_(rules,id){const r=rules&&rules.get(id);if(!r)throw Error('Unknown series: '+id);return r;}
 function activeSeries_(){return [...seriesRules_().values()].filter(r=>r.active).map(r=>r.id);}
-function initializeSeriesRC23_(){
- const s=db_()('Series'),header=s.getRange(1,1,1,8).getValues()[0];
- if(JSON.stringify(header)===JSON.stringify(SERIES_HEADERS_RC23_)){seriesRules_();return false;}
- if(JSON.stringify(header.slice(0,3))!==JSON.stringify(SERIES_HEADERS_RC23_.slice(0,3))||header.slice(3).some(v=>v!==''))throw Error('Unexpected Series headers; review before initialization.');
- if(s.getRange(1,4,s.getMaxRows(),5).getValues().some(r=>r.some(v=>v!=='')))throw Error('Series columns D:H already hold data; review before initialization.');
- const existing=records_(s,3);
- for(const o of existing)if(!SERIES_DEFAULTS_RC23_[String(o.v[0]).trim()])throw Error('Series '+o.v[0]+' has no default rules; add columns D:H by hand.');
- const additions=SERIES_NEW_RC23_.filter(n=>!existing.some(o=>String(o.v[0]).trim()===n[0]));
- const planned=existing.map(o=>[...o.v,...SERIES_DEFAULTS_RC23_[String(o.v[0]).trim()]]).concat(additions.map(n=>[...n,...SERIES_DEFAULTS_RC23_[n[0]]]));
- parseSeriesRulesRC23_(planned);
- const before=existing.map(o=>o.v),firstNew=s.getLastRow()+1;
- try{
-  s.getRange(1,1,1,8).setValues([SERIES_HEADERS_RC23_]);s.getRange('A1').copyFormatToRange(s,4,8,1,1);
-  existing.forEach(o=>s.getRange(o.row,4,1,5).setValues([SERIES_DEFAULTS_RC23_[String(o.v[0]).trim()]]));
-  append_(s,additions.map(n=>[...n,...SERIES_DEFAULTS_RC23_[n[0]]]),firstNew);
-  const n=s.getMaxRows()-1,pick=items=>SpreadsheetApp.newDataValidation().requireValueInList(items,true).setAllowInvalid(false).build();
-  s.getRange(2,5,n,1).setDataValidation(pick(['Active','Retired']));s.getRange(2,6,n,2).setDataValidation(pick(['Required','Optional']));
-  s.getRange('H1').setNote('Comma-separated list from: '+COVERAGE_RC23_.join(', ')+'. Historical coverage values on existing events are kept.');
-  SpreadsheetApp.flush();seriesRules_();
-  audit41_('Initialize series rules','Series','',pluralRC2_(existing.length,'series','series')+' given rules; added '+(additions.map(x=>x[0]).join(', ')||'none'),before,planned,'RC2.3 installation');
- }catch(e){s.getRange(1,4,s.getMaxRows(),5).clearContent();if(additions.length)s.getRange(firstNew,1,additions.length,3).clearContent();SpreadsheetApp.flush();throw e;}
- return true;
-}
 function validationContext_(){const g=db_();return {series:seriesRules_(),active:new Set(activeArches_()),registered:new Set(rows_(g('Archetypes'),4).map(x=>x[0])),deckAliases:new Map(rows_(g('Deck Aliases'),2).map(x=>[String(x[0]).trim().toLowerCase(),x[1]]))};}
 
 function validateParticipant_(fields,series,old,ctx){
@@ -191,8 +161,7 @@ function archetype_(apply){locked41_('Archetype Manager','B7',()=>{const g=db_()
 function previewArchetype(){archetype_(false);}function applyArchetype(){archetype_(true);}
 // RC1: audit schema, migration, validation, and recovery. Original database columns are unchanged.
 const AUDIT_RC_HEADERS_=['Timestamp','Operation','Outcome','Affected record','Change summary','Reason','Editor (if available)','Source ID','Target ID','Before snapshot','After snapshot','Technical details'];
-const AUDIT_LEGACY_HEADERS_=['Timestamp','Operation','Source','Target','Details','Before','After','Reason'];
-function requireAuditRC_(){const s=db_()('Audit Log');if(JSON.stringify(s.getRange(1,1,1,12).getValues()[0])!==JSON.stringify(AUDIT_RC_HEADERS_))throw Error('Run Canlander > Initialize RC2 before committing changes.');return s;}
+function requireAuditRC_(){const s=db_()('Audit Log');if(JSON.stringify(s.getRange(1,1,1,12).getValues()[0])!==JSON.stringify(AUDIT_RC_HEADERS_))throw Error('The Audit Log headers have changed; restore them before committing changes.');return s;}
 function auditTextRC_(v){const s=String(v??'');return s.startsWith('=')?"'"+s:s;}
 function auditJsonRC_(v){const s=JSON.stringify(v===undefined?null:v);if(s.length>49000)throw Error('Audit snapshot exceeds cell capacity; split the operation.');return s;}
 function auditDescriptionRC_(op,source,target,fallback,before,after){const label=[source,target].filter(Boolean).join(' → '),text=v=>v===''||v===null||v===undefined?'(blank)':v instanceof Date?v.toISOString().slice(0,10):String(v),diff=(a,b,fields)=>fields.filter(([i])=>JSON.stringify(a[i])!==JSON.stringify(b[i])).map(([i,name])=>name+': '+text(a[i])+' → '+text(b[i]));let affected=label,summary=fallback;const result=Array.isArray(after)&&after.length===16?after:Array.isArray(before)&&before.length===16?before:null;if(result&&['Result','Add participant'].includes(op)){affected=[result[0],result[1],result[3]].filter(Boolean).join(' · ');if(Array.isArray(before)&&Array.isArray(after)){const changes=diff(before,after,[[2,'Player ID'],[3,'Deck'],[4,'Archetype'],[5,'Colors'],[11,'Decklist'],[15,'Include']]);if(JSON.stringify(before.slice(6,9))!==JSON.stringify(after.slice(6,9)))changes.push('W-L-D: '+before.slice(6,9).join('-')+' → '+after.slice(6,9).join('-'));if(JSON.stringify(before.slice(9,11))!==JSON.stringify(after.slice(9,11)))changes.push('Placement: '+before.slice(9,11).join('–')+' → '+after.slice(9,11).join('–'));if(changes.length)summary=changes.join('; ');}else if(op==='Add participant')summary='Added '+result[3]+' ('+result[2]+') to '+result[1];}
@@ -201,70 +170,6 @@ function auditDescriptionRC_(op,source,target,fallback,before,after){const label
 function auditRC_(op,outcome,source,target,summary,before,after,reason,details){const s=requireAuditRC_();let editor='';try{editor=Session.getActiveUser().getEmail()||'';}catch(e){}const view=outcome==='Applied'?auditDescriptionRC_(op,source,target,summary,before,after):{affected:[source,target].filter(Boolean).join(' → '),summary};const row=[new Date(),op,outcome,view.affected,view.summary,reason,editor,source,target,auditJsonRC_(before),auditJsonRC_(after),[details,view.summary!==summary?'Original summary: '+summary:''].filter(Boolean).join(' | ')];s.appendRow(row.map((x,i)=>i===0?x:auditTextRC_(x)));}
 function audit41_(op,source,target,details,before,after,reason){auditRC_(op,'Applied',source,target,details,before,after,reason,'');}
 function rejectAuditRC_(op,source,target,message,reason){try{auditRC_(op,'Rejected',source,target,message,null,null,reason,'Attempted write; no intended commit');}catch(e){console.error('Unable to record rejected operation: '+e.message);}}
-function legacyAuditRowRC_(r){const parse=v=>{try{return JSON.parse(v);}catch(e){return null;}};const view=auditDescriptionRC_(r[1],r[2],r[3],r[4],parse(r[5]),parse(r[6]));return [r[0],r[1],'Applied',view.affected,view.summary,r[7],'',r[2],r[3],r[5],r[6],['Migrated from v4.1; historical outcome inferred',view.summary!==r[4]?'Original summary: '+r[4]:''].filter(Boolean).join(' | ')];}
-// Legacy logs contain a mixture of native dates and ISO date-only text. Compare
-// calendar-equivalent timestamps, but require exact values in every other column.
-const AUDIT_DATE_ONLY_NOTE_='Original timestamp was date-only; time unknown.';
-function auditDateOnlyRC_(v){return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v);}
-function auditStampRC_(v,tz){
- if(v instanceof Date&&!isNaN(v.getTime()))return new Date(v.getTime());
- if(auditDateOnlyRC_(v)){const d=Utilities.parseDate(v,tz,'yyyy-MM-dd');if(d instanceof Date&&!isNaN(d.getTime())&&Utilities.formatDate(d,tz,'yyyy-MM-dd')===v)return d;}
- throw Error('Invalid audit timestamp. Inspect the legacy log before migration.');
-}
-function auditGridMismatchRC_(expected,actual,tz){
- if(expected.length!==actual.length)return 'row count differs';
- for(let i=0;i<expected.length;i++){
-  if(expected[i].length!==actual[i].length)return 'row '+(i+1)+' column count differs';
-  for(let j=0;j<expected[i].length;j++){
-   const a=expected[i][j],b=actual[i][j];
-   if(i>0&&j===0){try{if(Math.abs(auditStampRC_(a,tz).getTime()-auditStampRC_(b,tz).getTime())<=1)continue;}catch(e){return 'row '+(i+1)+' column A has an invalid timestamp';}}
-   else if(JSON.stringify(a)===JSON.stringify(b))continue;
-   return 'row '+(i+1)+' column '+String.fromCharCode(65+j)+' differs';
-  }
- }
- return '';
-}
-function prepareAuditMigrationRC_(legacy,tz){
- if(!legacy.length||JSON.stringify(legacy[0])!==JSON.stringify(AUDIT_LEGACY_HEADERS_))throw Error('Unexpected legacy Audit Log headers. Nothing migrated.');
- return [AUDIT_RC_HEADERS_,...legacy.slice(1).map(r=>{
-  if(r.length!==8)throw Error('Unexpected legacy Audit Log row width.');
-  if(r.slice(1).some(v=>typeof v!=='string'))throw Error('Unexpected non-text legacy audit field. Review the backup before migration.');
-  const row=legacyAuditRowRC_(r);row[0]=auditStampRC_(r[0],tz);
-  if(auditDateOnlyRC_(r[0]))row[11]+=' | '+AUDIT_DATE_ONLY_NOTE_;
-  return row;
- })];
-}
-function initializeReleaseCandidate(){
- const ss=SpreadsheetApp.getActiveSpreadsheet(),s=db_()('Audit Log'),lock=LockService.getDocumentLock();lock.waitLock(30000);let msg='';
- try{
-  const tz=ss.getSpreadsheetTimeZone(),header=s.getRange(1,1,1,12).getValues()[0];
-  if(JSON.stringify(header)!==JSON.stringify(AUDIT_RC_HEADERS_)){
-   if(JSON.stringify(header.slice(0,8))!==JSON.stringify(AUDIT_LEGACY_HEADERS_))throw Error('Unexpected Audit Log headers. Nothing migrated.');
-   const n=s.getLastRow(),live=s.getRange(1,1,n,12).getValues();
-   if(live.some(r=>r.slice(8).some(v=>v!=='')))throw Error('Unexpected extra Audit Log columns. Nothing migrated.');
-   const original=live.map(r=>r.slice(0,8)),backupName='Audit Log v4.1 backup';let backup=ss.getSheetByName(backupName);
-   if(!backup){backup=s.copyTo(ss).setName(backupName);backup.hideSheet();}
-   if(backup.getLastRow()!==n)throw Error('Existing audit backup row count differs from the legacy log. Review manually.');
-   const saved=backup.getRange(1,1,n,8).getValues(),difference=auditGridMismatchRC_(saved,original,tz);
-   if(difference)throw Error('Existing audit backup differs from current legacy log: '+difference+'. Review manually.');
-   // The existing backup retains the original text dates even after an RC1 rollback.
-   const migrated=prepareAuditMigrationRC_(saved,tz);
-   try{
-    if(n>1){s.getRange(2,1,n-1,1).setNumberFormat('yyyy-mm-dd hh:mm:ss');s.getRange(2,2,n-1,11).setNumberFormat('@');}
-    s.getRange(1,1,n,12).setValues(migrated.map((r,i)=>i===0?r:r.map((v,j)=>j===0?v:auditTextRC_(v))));
-    SpreadsheetApp.flush();
-    const mismatch=auditGridMismatchRC_(migrated,s.getRange(1,1,n,12).getValues(),tz);
-    if(mismatch)throw Error('Audit migration readback mismatch: '+mismatch+'.');
-   }catch(e){
-    // Copy native values and formats from the untouched backup, avoiding a second coercion.
-    try{backup.getRange(1,1,n,12).copyTo(s.getRange(1,1,n,12));SpreadsheetApp.flush();const mismatch=auditGridMismatchRC_(saved,s.getRange(1,1,n,8).getValues(),tz);if(mismatch)throw Error(mismatch);if(s.getRange(1,9,n,4).getValues().some(r=>r.some(v=>v!=='')))throw Error('Unexpected data in legacy technical columns');}catch(rollback){throw Error('Migration stopped; backup retained. Rollback requires review: '+rollback.message+'. Original error: '+e.message);}
-    throw e;
-   }
-  }
-  formatAuditRC_(s);const seriesAdded=initializeSeriesRC23_();initializeChartRegistryRC2_();setupCanlander();applyMTGChartColorsRC2_();msg='RC2.3 initialized. '+(seriesAdded?'Series rules added to the Series sheet (including Year End). ':'Series rules already present. ')+'Original audit history retained; backup preserved. Refresh the browser if the menu is not visible.';
- }catch(e){msg='Initialization stopped: '+e.message;}finally{lock.releaseLock();}SpreadsheetApp.getUi().alert(msg);
-}
-function formatAuditRC_(s){const n=s.getMaxRows();s.setFrozenRows(1);s.getRange('A1:L1').setBackground('#3F4656').setFontColor('#FFFFFF').setFontWeight('bold').setWrap(true);s.getRange(2,1,n-1,1).setNumberFormat('yyyy-mm-dd hh:mm:ss');s.getRange(2,2,n-1,11).setNumberFormat('@');const last=s.getLastRow();if(last>1)s.getRange(2,12,last-1,1).getValues().forEach((row,i)=>{if(String(row[0]).includes(AUDIT_DATE_ONLY_NOTE_))s.getRange(i+2,1).setNumberFormat('yyyy-mm-dd');});s.getRange(2,4,n-1,4).setWrap(true);[175,175,110,190,350,330,190,125,125,400,400,300].forEach((w,i)=>s.setColumnWidth(i+1,w));if(s.getColumnGroupDepth(8)===0)s.getRange('H:L').shiftColumnGroupDepth(1);const group=s.getColumnGroup(8,1);if(group)group.collapse();const statuses=[['Applied','#E3EFE5','#315B3C'],['Passed','#E3EFE5','#315B3C'],['Rejected','#F5E3DF','#933D30'],['Failed','#F5E3DF','#933D30'],['Warnings','#FFF0D9','#805819']];const old=s.getConditionalFormatRules().filter(r=>!r.getRanges().some(a=>a.getColumn()===3&&a.getNumColumns()===1));s.setConditionalFormatRules(old.concat(statuses.map(([value,bg,fg])=>SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(value).setBackground(bg).setFontColor(fg).setRanges([s.getRange(2,3,n-1,1)]).build())));}
 
 function ensureEntryChecks_(){
   const s=db_()('Event Entry');
