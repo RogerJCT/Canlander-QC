@@ -66,6 +66,11 @@ input{flex:1 1 260px}
 .tiles strong{display:block;font:700 28px/1.1 Outfit,sans-serif}.tiles span{font-size:13px;color:var(--mute)}
 .back{display:inline-block;margin-bottom:12px;font-weight:600;color:#fff;opacity:.9}
 .note{font-size:14px;color:var(--mute);margin:8px 0 0}
+.chart{display:block;width:100%;height:auto;overflow:visible}.chart text{font:12px Inter,system-ui,sans-serif;fill:var(--mute)}.chart .lbl{fill:var(--ink);font-weight:600}
+.chart .grid{stroke:var(--line);stroke-width:1}.chart .ref{stroke:var(--mute);stroke-width:1;stroke-dasharray:4 4}.chart .avg{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+.chart .dot{stroke:var(--panel);stroke-width:2}.chart .hit{fill:transparent}.chart g.pt:hover .dot,.chart g.pt:focus .dot{stroke:var(--ink)}
+.chart .cut{stroke:var(--cut);stroke-width:2;stroke-dasharray:6 4}.chart .qp{fill:none;stroke:var(--band);stroke-width:2.5}
+:root{--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);--s0:light-dark(#b9bcc2,#5d6470)}
 footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:var(--mute)}
 </style>
 <header class="hero"><div class="wrap" id="hero"><h1>Canlander QC metagame</h1><p>Loading the latest results…</p></div></header>
@@ -100,7 +105,7 @@ const placeNum=p=>parseInt(p)||999;
 // Everyone placed 1st, including a shared first place ("1st-2nd"), e.g. two undefeated players who didn't play each other.
 const winners=rows=>rows.filter(r=>/^1st/.test(r.place));
 const sharedWin=w=>w.length>1||w.some(r=>/^1st-/.test(r.place));
-const rec=r=>r.rec?r.w+'-'+r.l+'-'+r.d:'–';
+const rec=r=>r.rec?r.w+'-'+r.l+'-'+r.d:'–',rec_=rec;
 const sum=rows=>rows.reduce((a,r)=>(r.rec&&(a.w+=r.w,a.l+=r.l,a.d+=r.d,a.m+=r.m),a),{w:0,l:0,d:0,m:0});
 const bars=(items,total,fmt)=>'<div class="bars">'+items.map(it=>'<div class="bar"><span>'+esc(it.label)+'</span><span class="tr">'+it.parts.map(p=>'<i style="width:'+(100*p.v/total)+'%;background:'+p.c+'" title="'+esc(p.t||'')+'"></i>').join('')+'</span><small>'+fmt(it)+'</small></div>').join('')+'</div>';
 
@@ -156,7 +161,7 @@ const views={
   const rows=[...p.rows].sort((a,b)=>b.date.localeCompare(a.date)),s=sum(rows),decks=group(rows,r=>r.deck),arch=archGroup(rows);
   const qp=Q.filter(q=>q['Player ID']===id),wins=rows.filter(r=>/^1st/.test(r.place)).length;
   hero('<a class="back" href="#players">← All players</a><h1>'+esc(p.name)+'</h1><p>'+rows.length+' recorded entries since '+fmtDate(rows[rows.length-1]?.date)+'. Most played: '+esc(decks[0]?.k||'–')+'.</p>');
-  view('<div class="tiles"><div><strong>'+new Set(rows.map(r=>r.eid)).size+'</strong><span>events</span></div><div><strong>'+(s.m?s.w+'-'+s.l+'-'+s.d:'–')+'</strong><span>match record</span></div><div><strong>'+pct(s.w,s.m)+'</strong><span>match win %</span></div><div><strong>'+wins+'</strong><span>event wins (incl. shared)</span></div>'+qp.map(q=>'<div><strong>'+esc(q['Total QP'])+' QP</strong><span>'+esc(q['Season'])+' · rank '+esc(q['Rank'])+'</span></div>').join('')+'</div>'+
+  view('<div class="tiles"><div><strong>'+new Set(rows.map(r=>r.eid)).size+'</strong><span>events</span></div><div><strong>'+(s.m?s.w+'-'+s.l+'-'+s.d:'–')+'</strong><span>match record</span></div><div><strong>'+pct(s.w,s.m)+'</strong><span>match win %</span></div><div><strong>'+wins+'</strong><span>event wins (incl. shared)</span></div>'+qp.map(q=>'<div><strong>'+esc(q['Total QP'])+' QP</strong><span>'+esc(q['Season'])+' · rank '+esc(q['Rank'])+'</span></div>').join('')+'</div>'+formChart(rows)+qpChart(id)+
    '<div class="grid"><section class="panel"><h2>Decks</h2>'+bars(decks.slice(0,10).map(d=>({label:d.k,n:d.rows.length,parts:[{v:d.rows.length,c:'var(--band)'}]})),decks[0]?.rows.length||1,it=>it.n+(it.n===1?' entry':' entries'))+'<p class="note">Deck pages: '+decks.slice(0,10).map(d=>'<a href="#'+dgo(d.k)+'">'+esc(d.k)+'</a>').join(' · ')+'</p></section>'+
    '<section class="panel"><h2>Archetypes</h2>'+bars(arch.map(a=>({label:a.k,n:a.w,parts:[{v:a.w,c:'var(--hot)'}]})),rows.length,it=>pct(it.n,rows.length))+'</section></div>'+
    (qp.length?'<section class="panel"><h2>Qualifying points</h2>'+qp.map(q=>'<p style="margin:0 0 6px"><b>'+esc(q['Season'])+':</b> '+esc(q['QP history'])+'</p>').join('')+'</section>':'')+
@@ -209,6 +214,36 @@ function group(rows,key){const m=new Map();rows.forEach(r=>{const k=key(r);if(!k
 function mode(a){const c={};a.forEach(x=>c[x]=(c[x]||0)+1);return Object.keys(c).sort((x,y)=>c[y]-c[x])[0]||''}
 const dgo=name=>'d-'+esc(encodeURIComponent(name));
 function link(r){return /^https?:\/\//.test(r.url)?'<a href="'+esc(r.url)+'" rel="noopener">'+esc(r.deck)+'</a>':esc(r.deck)}
+// Player charts: inline SVG sized to the panel, with native tooltips (<title>) on every mark.
+const chartW=()=>Math.max(300,Math.min(1000,($('#view')?.clientWidth||700)-60));
+const shortDate=d=>{const [y,m]=d.split('-');return MONTHS[+m-1]+" '"+y.slice(2)};
+function timeScale(dates,x0,x1){const t=dates.map(d=>Date.parse(d+'T12:00:00'));let a=Math.min(...t),b=Math.max(...t);if(a===b){a-=864e5*15;b+=864e5*15}return d=>x0+(Date.parse(d+'T12:00:00')-a)/(b-a)*(x1-x0)}
+function timeTicks(dates,x){const ys=[...new Set(dates.map(d=>d.slice(0,7)))];const step=Math.max(1,Math.ceil(ys.length/6));return ys.filter((_,i)=>i%step===0).map(m=>'<text x="'+x(m+'-01').toFixed(1)+'" y="0" text-anchor="middle">'+shortDate(m+'-01')+'</text>').join('')}
+function idxTicks(all,xr){const W=chartW(),every=Math.max(1,Math.ceil(all.length/Math.max(2,Math.floor(W/90))));let last='',n=every,out='';all.forEach(r=>{const m=r.date.slice(0,7);n++;if(m!==last&&n>=every){out+='<text x="'+xr(r).toFixed(1)+'" y="0" text-anchor="middle">'+shortDate(r.date)+'</text>';n=0}last=m});return out}
+function deckColors(rows){const top=group(rows,r=>r.deck).slice(0,5).map(g=>g.k),m=new Map(top.map((k,i)=>[k,'var(--s'+(i+1)+')']));return {top,col:d=>m.get(d)||'var(--s0)',other:group(rows,r=>r.deck).length>5}}
+function formChart(rows){
+ const rec=rows.filter(r=>r.rec).sort((a,b)=>a.date.localeCompare(b.date)||a.eid.localeCompare(b.eid));if(rec.length<2)return '';
+ const all=[...rows].sort((a,b)=>a.date.localeCompare(b.date)),dc=deckColors(all),W=chartW(),L=40,R=W-12,T=12,B=200,band=B+34,H=band+44;
+ const ix=new Map(all.map((r,i)=>[r,i])),step=(R-L-16)/Math.max(1,all.length-1),xi=i=>L+8+i*step,xr=r=>all.length>1?xi(ix.get(r)):(L+R)/2,y=v=>B-(B-T)*v;
+ const avg=rec.map((r,i)=>{const w=rec.slice(Math.max(0,i-4),i+1),s=sum(w);return [xr(r),y(s.w/s.m)]});
+ let g='';[0,.25,.5,.75,1].forEach(v=>g+='<line class="'+(v===.5?'ref':'grid')+'" x1="'+L+'" x2="'+R+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(L-6)+'" y="'+(y(v)+4)+'" text-anchor="end">'+v*100+'%</text>');
+ const pts=rec.map(r=>{const v=r.w/r.m;return '<g class="pt" tabindex="0"><title>'+esc(fmtDate(r.date)+' · '+(r.ev?.name||r.eid)+'\n'+r.deck+' · '+rec_(r)+(r.place?' · '+r.place:'')+' · '+pct(r.w,r.m)+' match wins')+'</title><circle class="hit" cx="'+xr(r).toFixed(1)+'" cy="'+y(v).toFixed(1)+'" r="11"/><circle class="dot" cx="'+xr(r).toFixed(1)+'" cy="'+y(v).toFixed(1)+'" r="5.5" style="fill:'+dc.col(r.deck)+'"/></g>'}).join('');
+ const bw=Math.max(3,Math.min(10,step-2)),strip=all.map(r=>'<rect x="'+(xr(r)-bw/2).toFixed(1)+'" y="'+band+'" width="'+bw.toFixed(1)+'" height="16" rx="2" style="fill:'+dc.col(r.deck)+'"><title>'+esc(fmtDate(r.date)+' · '+r.deck)+'</title></rect>').join('');
+ return '<section class="panel"><h2>Form over time</h2><div class="key">'+dc.top.map(k=>'<span><i style="background:'+dc.col(k)+'"></i>'+esc(k)+'</span>').join('')+(dc.other?'<span><i style="background:var(--s0)"></i>Other decks</span>':'')+'<span><i style="background:var(--ink);height:2px;vertical-align:4px"></i>Average of last 5 events</span></div>'+
+  '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Match win percentage at each event, with a rolling average">'+g+'<polyline class="avg" points="'+avg.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')+'"/>'+pts+
+  '<text class="lbl" x="'+L+'" y="'+(band-6)+'">Deck played</text>'+strip+'<g transform="translate(0,'+(H-4)+')">'+idxTicks(all,xr)+'</g></svg>'+
+  '<p class="note">Events are evenly spaced in date order. Each dot is one event: the share of matches won there (draws count as matches). Events without a recorded W-L-D appear only in the deck strip. Hover or tap a mark for details.</p></section>'}
+function qpChart(id){
+ const season=seasonYear(),q=Q.find(r=>r['Player ID']===id&&r['Season']===season);if(!q)return '';
+ const byName=new Map(E.map(e=>[e.name,e.date])),names=[...byName.keys()].sort((a,b)=>b.length-a.length),aw=String(q['QP history']).split(' · ').map(t=>{const n=names.find(k=>t.startsWith(k+' ')),m=t.match(/\((\d+)\)$/);return n&&m?{date:byName.get(n),pts:+m[1],t}:null}).filter(Boolean).sort((a,b)=>a.date.localeCompare(b.date));if(!aw.length)return '';
+ const rows=Q.filter(r=>r['Season']===season).map(r=>+r['Total QP']||0).sort((a,b)=>b-a),cut=rows[7]??null,end=[...E].map(e=>e.date).sort().pop();
+ const W=chartW(),L=40,R=W-12,T=12,B=170,H=B+26,top=Math.max(+q['Total QP']||0,cut||0,1);
+ const x=timeScale([season+'-01-01',end],L+4,R-4),y=v=>B-(B-T)*v/top;
+ let tot=0,path='M'+x(season+'-01-01').toFixed(1)+','+y(0);const marks=aw.map(a=>{const x0=x(a.date);path+=' H'+x0.toFixed(1)+' V'+y(tot+a.pts).toFixed(1);tot+=a.pts;return '<g class="pt" tabindex="0"><title>'+esc(fmtDate(a.date)+' · '+a.t+' · total '+tot+' QP')+'</title><circle class="hit" cx="'+x0.toFixed(1)+'" cy="'+y(tot).toFixed(1)+'" r="11"/><circle class="dot" cx="'+x0.toFixed(1)+'" cy="'+y(tot).toFixed(1)+'" r="5" style="fill:var(--band)"/></g>'}).join('');path+=' H'+x(end).toFixed(1);
+ const st=top<=6?1:Math.ceil(top/5),ticks=Array.from({length:Math.floor(top/st)+1},(_,i)=>i*st);
+ return '<section class="panel"><h2>'+esc(season)+' QP race</h2><div class="key"><span><i style="background:var(--band);height:3px;vertical-align:4px"></i>'+esc(q['Player'])+'</span>'+(cut!==null?'<span><i style="background:var(--cut);height:3px;vertical-align:4px"></i>Top 8 cut today: '+cut+' QP</span>':'')+'</div>'+
+  '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Cumulative qualifying points through the season">'+ticks.map(v=>'<line class="grid" x1="'+L+'" x2="'+R+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(L-6)+'" y="'+(y(v)+4)+'" text-anchor="end">'+v+'</text>').join('')+
+  (cut!==null?'<line class="cut" x1="'+L+'" x2="'+R+'" y1="'+y(cut)+'" y2="'+y(cut)+'"/>':'')+'<path class="qp" d="'+path+'"/>'+marks+'<g transform="translate(0,'+(H-4)+')">'+timeTicks(Array.from({length:+end.slice(5,7)},(_,i)=>season+'-'+String(i+1).padStart(2,'0')+'-01'),x)+'</g></svg></section>'}
 // Click a column header to sort a table; click again to reverse. Re-applied when a list redraws.
 function sortKey(td){const t=td.textContent.replace(/\s+/g,' ').trim();if(!t||t==='–')return null;let m;
  if(m=t.match(/^(\d+)-(\d+)-(\d+)$/))return 1000*m[1]-m[2];
