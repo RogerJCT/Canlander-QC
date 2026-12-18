@@ -64,6 +64,7 @@ input{flex:1 1 260px}
 .tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-bottom:20px}
 .tiles div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .tiles strong{display:block;font:700 28px/1.1 Outfit,sans-serif}.tiles span{font-size:13px;color:var(--mute)}
+.seasons a{color:#fff;font-weight:700;text-decoration:underline}
 .back{display:inline-block;margin-bottom:12px;font-weight:600;color:#fff;opacity:.9}
 .note{font-size:14px;color:var(--mute);margin:8px 0 0}
 .chart{display:block;width:100%;height:auto;overflow:visible}.chart text{font:12px Inter,system-ui,sans-serif;fill:var(--mute)}.chart .lbl{fill:var(--ink);font-weight:600}
@@ -110,28 +111,8 @@ const sum=rows=>rows.reduce((a,r)=>(r.rec&&(a.w+=r.w,a.l+=r.l,a.d+=r.d,a.m+=r.m)
 const bars=(items,total,fmt)=>'<div class="bars">'+items.map(it=>'<div class="bar"><span>'+esc(it.label)+'</span><span class="tr">'+it.parts.map(p=>'<i style="width:'+(100*p.v/total)+'%;background:'+p.c+'" title="'+esc(p.t||'')+'"></i>').join('')+'</span><small>'+fmt(it)+'</small></div>').join('')+'</div>';
 
 const views={
- standings(){
-  const seasons=[...new Set(Q.map(q=>q['Season']))].sort().reverse(),season=seasons[0];
-  const rows=Q.filter(q=>q['Season']===season),series=Object.keys(rows[0]||{}).filter(k=>/^[A-Z0-9]+ QP$/.test(k)&&k!=='Total QP');
-  const top=rows[0],seeds=rows.filter(q=>/^Qualified/.test(q['Status'])).length;
-  const lastQP=rows.map(q=>q['Most recent QP']).sort().pop()||'',recent=rows.filter(q=>q['Most recent QP']===lastQP);
-  hero('<h1>'+esc(season)+' Season</h1><p>Players earn qualifying points (QP) at ALT-F4 and DDM events through the calendar year. The top 8 qualify for the Year End. <a href="#qp-rules">How points work</a></p><div class="figs"><div><strong>'+esc(top?.['Total QP']||0)+' QP</strong><span>Current leader: '+esc(top?.['Player']||'–')+'</span></div><div><strong>'+(recent.map(q=>esc(q['Player'])).join(', ')||'–')+'</strong><span>Most recent QP recipient(s)'+(lastQP?' · '+fmtDate(lastQP):'')+'</span></div><div><strong>'+rows.length+'</strong><span>players with QP</span></div><div><strong>'+esc(rows.reduce((a,q)=>a+(+q['Total QP']||0),0))+'</strong><span>QP awarded</span></div></div>');
-  const max=Math.max(1,...rows.map(q=>+q['Total QP']||0));
-  const col=k=>SERIES[k.replace(' QP','')]?.[1]||'var(--mute)';
-  const chart=rows.slice(0,16).map(q=>({label:q['Rank']+'. '+q['Player'],q,parts:series.map(k=>({v:+q[k]||0,c:col(k),t:k+': '+q[k]}))}));
-  view('<section class="panel"><h2>'+esc(season)+' Season Standings</h2><div class="key">'+series.map(k=>'<span><i style="background:'+col(k)+'"></i>'+esc(SERIES[k.replace(' QP','')]?.[0]||k)+'</span>').join('')+'<span><i style="background:var(--cut)"></i>Top 8 cut</span></div>'+
-   chart.map((it,i)=>bars([it],max,x=>esc(x.q['Total QP'])+' QP')+(i===seeds-1?'<div style="border-top:3px solid var(--cut);margin:8px 0"></div>':'')).join('')+'</section>'+
-   '<section class="panel"><h2>Standings</h2><div class="scroll"><table class="stack"><thead><tr><th>Rank</th><th>Player</th>'+series.map(k=>'<th class="num">'+esc(SERIES[k.replace(' QP','')]?.[0]||k)+'</th>').join('')+'<th class="num">Total</th><th class="num">Avg GW%</th><th>Most recent QP</th></tr></thead><tbody>'+
-   rows.map((q,i)=>'<tr class="row'+(i===seeds-1?' cut':'')+'" tabindex="0" data-go="p-'+esc(q['Player ID'])+'"><td>'+esc(q['Rank'])+(/^Qualified/.test(q['Status'])?' <span class="tag" style="background:var(--band)">Seed</span>':'')+'</td><td><b>'+esc(q['Player'])+'</b></td>'+series.map(k=>'<td class="num">'+esc(q[k])+'</td>').join('')+'<td class="num"><b>'+esc(q['Total QP'])+'</b></td><td class="num">'+esc(q['Avg GW%']||'–')+'</td><td class="mute" style="font-size:14px">'+esc(String(q['QP history']).split(' · ')[0])+(q['Most recent QP']?' · '+fmtDate(q['Most recent QP']):'')+'</td></tr>').join('')+'</tbody></table></div>'+
-   (rows.some(q=>/manual|missing/i.test(q['Status']))?'<p class="note">Some ties still need a decision from the organizers.</p>':'')+'</section>'+
-   '<section class="panel" id="qp-rules"><h2>How points work</h2>'+
-   '<p><b>Which events count.</b> ALT-F4 and DDM events from January to December. An event only awards QP if at least 8 players took part.</p>'+
-   '<p><b>ALT-F4: 1 QP to the winner.</b> The winner is the player with the best match record, counting 3 points per win and 1 per draw. If several players finish undefeated without playing each other (for example two 3-0s), each of them earns 1 QP. If the best record is shared but nobody is undefeated, only the player placed 1st on the event\'s tiebreakers earns the point.</p>'+
-   '<p><b>DDM: points for the top 4.</b> 1st place earns 3 QP, 2nd earns 2 QP, and both semifinal losers (3rd-4th) earn 1 QP.</p>'+
-   '<p><b>Qualifying.</b> The 8 players with the most QP at the end of the season qualify for the Year End.</p>'+
-   '<p><b>Ties.</b> Players tied on QP are ranked by their average game win % (GW%) across the events where they earned QP, using the figures from the tournament app. If that is still tied, or a figure is missing, the player who earned QP most recently ranks higher, then the next most recent, and so on.</p></section>');
-  if(location.hash==='#qp-rules')$('#qp-rules').scrollIntoView();
- },
+ standings(){seasonPage(seasonYear(),false)},
+ season(y){if(!pastSeasons().includes(y))return views.standings();seasonPage(y,true)},
  meta(){
   const f={s:get('ms','all'),p:get('mp','recent')};if(!['recent','all'].includes(f.p))f.p='recent';
   const last=[...R].map(r=>r.date).sort().pop()||today();
@@ -206,7 +187,48 @@ const views={
    rows.map(r=>'<tr class="row" tabindex="0" data-go="p-'+esc(r.pid)+'"><td>'+esc(r.place||'–')+'</td><td><b>'+esc(r.who)+'</b></td><td>'+link(r)+'<div class="mute" style="font-size:13px">'+esc(r.arch)+'</div></td><td>'+pips(r.col)+'</td><td class="num">'+rec(r)+'</td></tr>').join('')+'</tbody></table></div><p class="note">* placement worked out from match points (3 per win, 1 per draw), with no tiebreakers.</p></section>');
  }
 };
-function seasonYear(){return [...E].map(e=>e.date).sort().pop()?.slice(0,4)||today().slice(0,4)}
+
+// QP seasons are calendar years. The current season is the calendar year today; earlier seasons get an archive page (#s-<year>).
+function seasonYear(){return today().slice(0,4)}
+function pastSeasons(){return [...new Set(Q.map(q=>q['Season']))].filter(s=>s<seasonYear()).sort().reverse()}
+// The Year End event of a season: series YE, matched by a year in its name ("Year End 2026"), else by date (Jan-Jun belongs to the previous season).
+function yearEndEvent(season){return E.filter(e=>e.s==='YE').find(e=>{const m=String(e.name).match(/\b(20\d\d)\b/);if(m)return m[1]===season;const y=+e.date.slice(0,4),mo=+e.date.slice(5,7);return String(mo<=6?y-1:y)===season})}
+const QP_RULES_HTML='<section class="panel" id="qp-rules"><h2>How points work</h2>'+
+   '<p><b>Which events count.</b> ALT-F4 and DDM events from January to December. An event only awards QP if at least 8 players took part.</p>'+
+   '<p><b>ALT-F4: 1 QP to the winner.</b> The winner is the player with the best match record, counting 3 points per win and 1 per draw. If several players finish undefeated without playing each other (for example two 3-0s), each of them earns 1 QP. If the best record is shared but nobody is undefeated, only the player placed 1st on the event\'s tiebreakers earns the point.</p>'+
+   '<p><b>DDM: points for the top 4.</b> 1st place earns 3 QP, 2nd earns 2 QP, and both semifinal losers (3rd-4th) earn 1 QP.</p>'+
+   '<p><b>Qualifying.</b> The 8 players with the most QP at the end of the season qualify for the Year End.</p>'+
+   '<p><b>Ties.</b> Players tied on QP are ranked by their average game win % (GW%) across the events where they earned QP, using the figures from the tournament app. If that is still tied, or a figure is missing, the player who earned QP most recently ranks higher, then the next most recent, and so on.</p></section>';
+function seasonPage(season,archive){
+ const rows=Q.filter(q=>q['Season']===season),series=Object.keys(Q[0]||{}).filter(k=>/^[A-Z0-9]+ QP$/.test(k)&&k!=='Total QP');
+ const top=rows[0],seeds=rows.filter(q=>/^Qualified/.test(q['Status'])).length,past=pastSeasons();
+ const lastQP=rows.map(q=>q['Most recent QP']).sort().pop()||'',recent=rows.filter(q=>q['Most recent QP']===lastQP);
+ const ye=yearEndEvent(season),yeRows=ye?R.filter(r=>r.eid===ye.id).sort((a,b)=>placeNum(a.place)-placeNum(b.place)||b.w-a.w):[],champ=winners(yeRows);
+ const qpTotal=rows.reduce((a,q)=>a+(+q['Total QP']||0),0);
+ const col=k=>SERIES[k.replace(' QP','')]?.[1]||'var(--mute)';
+ const pastLinks=past.length?'<p class="seasons">Past seasons: '+past.map(s=>'<a href="#s-'+esc(s)+'">'+esc(s)+'</a>').join(' · ')+'</p>':'';
+ if(archive)hero('<a class="back" href="#standings">← Current season</a><h1>'+esc(season)+' Season</h1><p>Final results of the '+esc(season)+' qualifying-points race and its Year End.</p><div class="figs"><div><strong>'+(champ.length?champ.map(r=>esc(r.who)).join(', '):'–')+'</strong><span>Year End champion'+(champ.length>1?'s':'')+'</span></div><div><strong>'+esc(top?.['Player']||'–')+'</strong><span>QP leader · '+esc(top?.['Total QP']||0)+' QP</span></div><div><strong>'+rows.length+'</strong><span>players earned QP</span></div><div><strong>'+qpTotal+'</strong><span>QP awarded</span></div></div>');
+ else hero('<h1>'+esc(season)+' Season</h1><p>Players earn qualifying points (QP) at ALT-F4 and DDM events through the calendar year. The top 8 qualify for the Year End. <a href="#qp-rules">How points work</a></p><div class="figs"><div><strong>'+esc(top?.['Total QP']||0)+' QP</strong><span>Current leader: '+esc(top?.['Player']||'–')+'</span></div><div><strong>'+(recent.map(q=>esc(q['Player'])).join(', ')||'–')+'</strong><span>Most recent QP recipient(s)'+(lastQP?' · '+fmtDate(lastQP):'')+'</span></div><div><strong>'+rows.length+'</strong><span>players with QP</span></div><div><strong>'+qpTotal+'</strong><span>QP awarded</span></div></div>'+pastLinks);
+ const max=Math.max(1,...rows.map(q=>+q['Total QP']||0));
+ const chart=rows.slice(0,16).map(q=>({label:q['Rank']+'. '+q['Player'],q,parts:series.map(k=>({v:+q[k]||0,c:col(k),t:k+': '+q[k]}))}));
+ const qpTable=(list,title,history)=>'<section class="panel"><h2>'+title+'</h2><div class="scroll"><table class="stack"><thead><tr><th>Rank</th><th>Player</th>'+series.map(k=>'<th class="num">'+esc(SERIES[k.replace(' QP','')]?.[0]||k)+'</th>').join('')+'<th class="num">Total</th><th class="num">Avg GW%</th><th>'+(history?'Where QP were earned':'Most recent QP')+'</th></tr></thead><tbody>'+
+  list.map((q,i)=>'<tr class="row'+(!history&&i===seeds-1?' cut':'')+'" tabindex="0" data-go="p-'+esc(q['Player ID'])+'"><td>'+esc(q['Rank'])+(/^Qualified/.test(q['Status'])?' <span class="tag" style="background:var(--band)">Seed</span>':'')+'</td><td><b>'+esc(q['Player'])+'</b></td>'+series.map(k=>'<td class="num">'+esc(q[k])+'</td>').join('')+'<td class="num"><b>'+esc(q['Total QP'])+'</b></td><td class="num">'+esc(q['Avg GW%']||'–')+'</td><td class="mute" style="font-size:14px">'+(history?esc(q['QP history']):esc(String(q['QP history']).split(' · ')[0])+(q['Most recent QP']?' · '+fmtDate(q['Most recent QP']):''))+'</td></tr>').join('')+'</tbody></table></div></section>';
+ if(!rows.length&&!archive){view('<section class="panel"><h2>'+esc(season)+' Season Standings</h2><p class="mute">No qualifying points have been awarded yet this season. The race starts with the first ALT-F4 or DDM event of the year with at least 8 players.</p></section>'+QP_RULES_HTML);return}
+ const yeLink=r=>r.url?'<a href="'+esc(r.url)+'" target="_blank" rel="noopener">'+esc(r.deck||'–')+'</a>':esc(r.deck||'–');
+ const yePanel='<section class="panel"><h2>Year End final standings</h2>'+(ye?'<p class="note" style="margin-top:0"><a href="#e-'+esc(ye.id)+'">'+esc(ye.name)+'</a> · '+fmtDate(ye.date)+'</p><div class="scroll"><table class="stack"><thead><tr><th>Finish</th><th>Player</th><th>Deck</th><th>Colors</th><th class="num">Record</th></tr></thead><tbody>'+
+  yeRows.map(r=>'<tr class="row" tabindex="0" data-go="p-'+esc(r.pid)+'"><td>'+esc(r.place||'–')+'</td><td><b>'+esc(r.who)+'</b></td><td>'+yeLink(r)+'<div class="mute" style="font-size:13px">'+esc(r.arch)+'</div></td><td>'+pips(r.col)+'</td><td class="num">'+rec(r)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="mute">The '+esc(season)+' Year End results have not been entered yet.</p>')+'</section>';
+ const chartPanel='<section class="panel"><h2>'+esc(season)+' '+(archive?'Final QP Standings':'Season Standings')+'</h2><div class="key">'+series.map(k=>'<span><i style="background:'+col(k)+'"></i>'+esc(SERIES[k.replace(' QP','')]?.[0]||k)+'</span>').join('')+'<span><i style="background:var(--cut)"></i>Top 8 cut</span></div>'+
+  chart.map((it,i)=>bars([it],max,x=>esc(x.q['Total QP'])+' QP')+(i===seeds-1?'<div style="border-top:3px solid var(--cut);margin:8px 0"></div>':'')).join('')+'</section>';
+ if(archive){
+  const seeded=rows.filter(q=>/^Qualified/.test(q['Status']));
+  view(yePanel+qpTable(seeded.length?seeded:rows.slice(0,QP_SEEDS),'Qualified for the Year End (top 8)',false)+qpTable(rows,'Everyone who earned QP',true)+chartPanel+
+   '<p class="note">Other seasons: <a href="#standings">'+esc(seasonYear())+' (current)</a>'+past.filter(s=>s!==season).map(s=>' · <a href="#s-'+esc(s)+'">'+esc(s)+'</a>').join('')+'</p>');
+ }else{
+  view(chartPanel+qpTable(rows,'Standings',false).replace('</section>',(rows.some(q=>/manual|missing/i.test(q['Status']))?'<p class="note">Some ties still need a decision from the organizers.</p>':'')+'</section>')+QP_RULES_HTML);
+  if(location.hash==='#qp-rules')$('#qp-rules').scrollIntoView();
+ }
+}
+const QP_SEEDS=8;
 // An entry with two archetypes ("Combo / Control") counts half toward each share; its matches count fully for both.
 function archGroup(rows){const m=new Map();rows.forEach(r=>r.archs.forEach(a=>{if(!m.has(a))m.set(a,{k:a,w:0,rows:[]});const o=m.get(a);o.w+=r.aw;o.rows.push(r)}));return [...m.values()].sort((a,b)=>b.w-a.w||a.k.localeCompare(b.k))}
 const fmtN=x=>Number.isInteger(x)?String(x):x.toFixed(1);
@@ -266,9 +288,9 @@ function hero(h){$('#hero').innerHTML=h}
 function view(h){$('#view').innerHTML=h;document.querySelectorAll('#view table.stack thead th').forEach(th=>{th.tabIndex=0;th.setAttribute('aria-sort','none')})}
 const mem={};function get(k,d){try{return localStorage.getItem('clqc-'+k)??d}catch{return mem[k]??d}}function set(k,v){try{localStorage.setItem('clqc-'+k,v)}catch{mem[k]=v}}
 function route(){
- let h=location.hash.slice(1)||'meta';if(h==='qp-rules')h='standings';const top=h.startsWith('p-')?'players':h.startsWith('e-')?'events':h.startsWith('d-')?'decks':h;
+ let h=location.hash.slice(1)||'meta';if(h==='qp-rules')h='standings';const top=h.startsWith('s-')?'standings':h.startsWith('p-')?'players':h.startsWith('e-')?'events':h.startsWith('d-')?'decks':h;
  document.querySelectorAll('nav a').forEach(a=>a.dataset.v===top?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
- if(h.startsWith('p-'))views.player(h.slice(2));else if(h.startsWith('e-'))views.event(h.slice(2));else if(h.startsWith('d-')){let n=h.slice(2);try{n=decodeURIComponent(n)}catch{}views.deck(n)}else (views[h]||views.meta)();
+ if(h.startsWith('s-'))views.season(h.slice(2));else if(h.startsWith('p-'))views.player(h.slice(2));else if(h.startsWith('e-'))views.event(h.slice(2));else if(h.startsWith('d-')){let n=h.slice(2);try{n=decodeURIComponent(n)}catch{}views.deck(n)}else (views[h]||views.meta)();
  if(!route.first&&location.hash!=='#qp-rules')scrollTo(0,0);route.first=false;
 }
 route.first=true;
