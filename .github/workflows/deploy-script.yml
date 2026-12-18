@@ -1,0 +1,44 @@
+name: Deploy Apps Script
+
+# Copies apps-script/ into the database's Apps Script project whenever it changes on main,
+# or on demand (Actions tab -> "Deploy Apps Script" -> "Run workflow").
+# Needs two repository secrets (Settings -> Secrets and variables -> Actions):
+#   SCRIPT_ID     the Apps Script project's Script ID (Apps Script -> Project Settings)
+#   CLASPRC_JSON  the contents of ~/.clasprc.json after running `npx @google/clasp@2.4.2 login` once
+# Until both exist, the job skips itself.
+on:
+  push:
+    branches: [main]
+    paths: ["apps-script/**"]
+  workflow_dispatch:
+
+concurrency: deploy-script
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+      CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+    steps:
+      - name: Check setup
+        id: setup
+        run: |
+          if [ -z "$SCRIPT_ID" ] || [ -z "$CLASPRC_JSON" ]; then
+            echo "SCRIPT_ID or CLASPRC_JSON secret missing; skipping deploy."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.setup.outputs.ready == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.setup.outputs.ready == 'true'
+        with:
+          node-version: "20"
+      - name: Push to Apps Script
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          printf '{"scriptId":"%s","rootDir":"apps-script"}' "$SCRIPT_ID" > .clasp.json
+          npx --yes @google/clasp@2.4.2 push --force

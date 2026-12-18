@@ -33,7 +33,7 @@ nav a{text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:600;f
 nav a[aria-current=page]{background:#fff;color:var(--band)}
 nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,.row:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 </style>
-<nav><div class="wrap"><b>Canlander QC</b><a href="#meta" data-v="meta">Metagame</a><a href="#players" data-v="players">Players</a><a href="#events" data-v="events">Events</a><a href="#standings" data-v="standings">Year End</a></div></nav>
+<nav><div class="wrap"><b>Canlander QC</b><a href="#meta" data-v="meta">Metagame</a><a href="#players" data-v="players">Players</a><a href="#decks" data-v="decks">Decks</a><a href="#events" data-v="events">Events</a><a href="#standings" data-v="standings">Year End</a></div></nav>
 
 <style>
 .hero{background:var(--band);color:#fff;padding-block:28px 36px}
@@ -132,7 +132,7 @@ const views={
    '<div class="grid"><section class="panel"><h2>Archetypes</h2>'+bars(arch.map(a=>{const s=sum(a.rows);return {label:a.k,n:a.w,s,parts:[{v:a.w,c:'var(--band)'}]}}),Math.max(1,arch[0]?.w||1),it=>pct(it.n,n)+' · '+fmtN(it.n)+(it.s.m?' · '+pct(it.s.w,it.s.m)+' win':''))+'<p class="note">Share of entries · entries · match win %. A deck with two archetypes counts half to each; its matches count for both.</p></section>'+
    '<section class="panel"><h2>Colors</h2>'+bars(cols.map(c=>({label:({W:'White',U:'Blue',B:'Black',R:'Red',G:'Green',C:'Colorless'})[c.c],v:c.v,parts:[{v:c.v,c:'var(--'+c.c+')'}]})),Math.max(1,n),it=>pct(it.v,n))+'<p class="note">Share of entries playing each color; most decks play several.</p></section></div>'+
    '<section class="panel"><h2>Most played decks</h2><div class="scroll"><table class="stack"><thead><tr><th>Deck</th><th>Archetype</th><th class="num">Entries</th><th class="num">Record</th><th class="num">Win %</th></tr></thead><tbody>'+
-   decks.map(dk=>{const s=sum(dk.rows);return '<tr><td><b>'+esc(dk.k)+'</b></td><td>'+esc(mode(dk.rows.map(r=>r.arch)))+'</td><td class="num">'+dk.rows.length+'</td><td class="num">'+(s.m?s.w+'-'+s.l+'-'+s.d:'–')+'</td><td class="num">'+pct(s.w,s.m)+'</td></tr>'}).join('')+'</tbody></table></div></section>');
+   decks.map(dk=>{const s=sum(dk.rows);return '<tr class="row" tabindex="0" data-go="'+dgo(dk.k)+'"><td><b>'+esc(dk.k)+'</b></td><td>'+esc(mode(dk.rows.map(r=>r.arch)))+'</td><td class="num">'+dk.rows.length+'</td><td class="num">'+(s.m?s.w+'-'+s.l+'-'+s.d:'–')+'</td><td class="num">'+pct(s.w,s.m)+'</td></tr>'}).join('')+'</tbody></table></div></section>');
   $('#ms').value=f.s;$('#mp').value=f.p;
   ['ms','mp'].forEach(id=>$('#'+id).addEventListener('change',e=>{set(id,e.target.value);views.meta()}));
  },
@@ -149,7 +149,7 @@ const views={
   const qp=Q.filter(q=>q['Player ID']===id),wins=rows.filter(r=>/^1st/.test(r.place)).length;
   hero('<a class="back" href="#players">← All players</a><h1>'+esc(p.name)+'</h1><p>'+rows.length+' recorded entries since '+fmtDate(rows[rows.length-1]?.date)+'. Most played: '+esc(decks[0]?.k||'–')+'.</p>');
   view('<div class="tiles"><div><strong>'+new Set(rows.map(r=>r.eid)).size+'</strong><span>events</span></div><div><strong>'+(s.m?s.w+'-'+s.l+'-'+s.d:'–')+'</strong><span>match record</span></div><div><strong>'+pct(s.w,s.m)+'</strong><span>match win %</span></div><div><strong>'+wins+'</strong><span>event wins (incl. shared)</span></div>'+qp.map(q=>'<div><strong>'+esc(q['Total QP'])+' QP</strong><span>'+esc(q['Season'])+' · rank '+esc(q['Rank'])+'</span></div>').join('')+'</div>'+
-   '<div class="grid"><section class="panel"><h2>Decks</h2>'+bars(decks.slice(0,10).map(d=>({label:d.k,n:d.rows.length,parts:[{v:d.rows.length,c:'var(--band)'}]})),decks[0]?.rows.length||1,it=>it.n+(it.n===1?' entry':' entries'))+'</section>'+
+   '<div class="grid"><section class="panel"><h2>Decks</h2>'+bars(decks.slice(0,10).map(d=>({label:d.k,n:d.rows.length,parts:[{v:d.rows.length,c:'var(--band)'}]})),decks[0]?.rows.length||1,it=>it.n+(it.n===1?' entry':' entries'))+'<p class="note">Deck pages: '+decks.slice(0,10).map(d=>'<a href="#'+dgo(d.k)+'">'+esc(d.k)+'</a>').join(' · ')+'</p></section>'+
    '<section class="panel"><h2>Archetypes</h2>'+bars(arch.map(a=>({label:a.k,n:a.w,parts:[{v:a.w,c:'var(--hot)'}]})),rows.length,it=>pct(it.n,rows.length))+'</section></div>'+
    (qp.length?'<section class="panel"><h2>Qualifying points</h2>'+qp.map(q=>'<p style="margin:0 0 6px"><b>'+esc(q['Season'])+':</b> '+esc(q['QP history'])+'</p>').join('')+'</section>':'')+
    '<section class="panel"><h2>History</h2><div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Event</th><th>Deck</th><th>Colors</th><th class="num">Record</th><th>Finish</th></tr></thead><tbody>'+
@@ -161,6 +161,27 @@ const views={
   view('<div class="ctl"><select id="es" aria-label="Series"><option value="all">All series</option>'+Object.keys(SERIES).map(s=>'<option value="'+s+'">'+SERIES[s][0]+'</option>').join('')+'</select></div><section class="panel"><div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Event</th><th class="num">Entries</th><th>Winner</th><th>Deck</th></tr></thead><tbody>'+
    list.map(e=>{const w=winners(R.filter(r=>r.eid===e.id));return '<tr class="row" tabindex="0" data-go="e-'+esc(e.id)+'"><td>'+fmtDate(e.date)+'</td><td>'+sTag(e.s)+' <b>'+esc(e.name)+'</b></td><td class="num">'+(e.n||'–')+'</td><td>'+(w.map(r=>esc(r.who)).join(', ')+(sharedWin(w)?' <span class="mute">(shared)</span>':'')||'<span class="mute">–</span>')+'</td><td>'+(w.map(r=>esc(r.deck)).join(', ')||'')+'</td></tr>'}).join('')+'</tbody></table></div></section>');
   $('#es').value=f;$('#es').addEventListener('change',e=>{set('es',e.target.value);views.events()});
+ },
+ decks(){
+  const list=group(R,r=>r.deck).map(d=>({k:d.k,rows:d.rows,s:sum(d.rows),pl:new Set(d.rows.map(r=>r.pid)).size,arch:mode(d.rows.map(r=>r.arch)),col:mode(d.rows.map(r=>r.col)),last:d.rows.map(r=>r.date).sort().pop(),wins:winners(d.rows).length}));
+  hero('<h1>'+list.length+' decks on record</h1><p>Every deck name recorded at an event. Open a deck to see who plays it, how it performs and its full history.</p>');
+  view('<div class="ctl"><input id="dq" type="search" placeholder="Search decks, archetypes or players" aria-label="Search decks" autocomplete="off"></div><section class="panel"><div class="scroll"><table class="stack" id="dlist"><thead><tr><th>Deck</th><th>Colors</th><th class="num">Entries</th><th class="num">Players</th><th class="num">Record</th><th class="num">Win %</th><th class="num">Wins</th><th>Last played</th></tr></thead><tbody></tbody></table></div><p class="note">Wins counts event wins, including shared first places.</p></section>');
+  const draw=()=>{const t=$('#dq').value.trim().toLowerCase();$('#dlist tbody').innerHTML=list.filter(d=>!t||d.k.toLowerCase().includes(t)||d.arch.toLowerCase().includes(t)||d.rows.some(r=>r.who.toLowerCase().includes(t))).map(d=>'<tr class="row" tabindex="0" data-go="'+dgo(d.k)+'"><td><b>'+esc(d.k)+'</b><div class="mute" style="font-size:13px">'+esc(d.arch)+'</div></td><td>'+pips(d.col)+'</td><td class="num">'+d.rows.length+'</td><td class="num">'+d.pl+'</td><td class="num">'+(d.s.m?d.s.w+'-'+d.s.l+'-'+d.s.d:'–')+'</td><td class="num">'+pct(d.s.w,d.s.m)+'</td><td class="num">'+(d.wins||'–')+'</td><td>'+fmtDate(d.last)+'</td></tr>').join('')||'<tr><td colspan="8" class="mute">No deck matches that search.</td></tr>'};
+  $('#dq').value=get('dq','');$('#dq').addEventListener('input',e=>{set('dq',e.target.value);draw()});draw();
+ },
+ deck(name){
+  const rows=R.filter(r=>r.deck===name).sort((a,b)=>b.date.localeCompare(a.date)||placeNum(a.place)-placeNum(b.place));if(!rows.length)return views.decks();
+  const s=sum(rows),w=winners(rows),arch=archGroup(rows),cols=group(rows,r=>r.col);
+  const players=group(rows,r=>r.pid).map(g=>{const ps=sum(g.rows),best=[...g.rows].sort((a,b)=>placeNum(a.place)-placeNum(b.place))[0];return {pid:g.k,who:g.rows[0].who,n:g.rows.length,s:ps,best:best.place,last:g.rows[0].date}});
+  const first=rows[rows.length-1].date,share=pct(rows.length,R.filter(r=>r.date>=first).length);
+  hero('<a class="back" href="#decks">← All decks</a><h1>'+esc(name)+'</h1><p>'+esc(mode(rows.map(r=>r.arch)))+' · '+pips(mode(rows.map(r=>r.col)))+' · '+rows.length+' recorded '+(rows.length===1?'entry':'entries')+' by '+players.length+' '+(players.length===1?'player':'players')+' since '+fmtDate(first)+'.</p>');
+  view('<div class="tiles"><div><strong>'+rows.length+'</strong><span>entries</span></div><div><strong>'+players.length+'</strong><span>players</span></div><div><strong>'+(s.m?s.w+'-'+s.l+'-'+s.d:'–')+'</strong><span>match record</span></div><div><strong>'+pct(s.w,s.m)+'</strong><span>match win %</span></div><div><strong>'+w.length+'</strong><span>event wins (incl. shared)</span></div><div><strong>'+share+'</strong><span>of entries since its first appearance</span></div></div>'+
+   '<section class="panel"><h2>Players</h2><div class="scroll"><table class="stack"><thead><tr><th>Player</th><th class="num">Entries</th><th class="num">Record</th><th class="num">Win %</th><th>Best finish</th><th>Last played</th></tr></thead><tbody>'+
+   players.map(p=>'<tr class="row" tabindex="0" data-go="p-'+esc(p.pid)+'"><td><b>'+esc(p.who)+'</b></td><td class="num">'+p.n+'</td><td class="num">'+(p.s.m?p.s.w+'-'+p.s.l+'-'+p.s.d:'–')+'</td><td class="num">'+pct(p.s.w,p.s.m)+'</td><td>'+esc(p.best||'–')+'</td><td>'+fmtDate(p.last)+'</td></tr>').join('')+'</tbody></table></div></section>'+
+   '<div class="grid"><section class="panel"><h2>Archetype tags</h2>'+bars(arch.map(a=>({label:a.k,n:a.w,parts:[{v:a.w,c:'var(--hot)'}]})),rows.length,it=>pct(it.n,rows.length))+'</section>'+
+   '<section class="panel"><h2>Color versions</h2><div class="bars">'+cols.map(c=>'<div class="bar"><span>'+pips(c.k)+'</span><span class="tr"><i style="width:'+(100*c.rows.length/rows.length)+'%;background:var(--band)"></i></span><small>'+c.rows.length+(c.rows.length===1?' entry':' entries')+'</small></div>').join('')+'</div></section></div>'+
+   '<section class="panel"><h2>History</h2><div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Event</th><th>Player</th><th>Colors</th><th class="num">Record</th><th>Finish</th></tr></thead><tbody>'+
+   rows.map(r=>'<tr class="row" tabindex="0" data-go="e-'+esc(r.eid)+'"><td>'+fmtDate(r.date)+'</td><td>'+sTag(r.s)+' '+esc(r.ev?.name||r.eid)+'</td><td>'+(/^https?:\/\//.test(r.url)?'<a href="'+esc(r.url)+'" rel="noopener">'+esc(r.who)+'</a>':esc(r.who))+'</td><td>'+pips(r.col)+'</td><td class="num">'+rec(r)+'</td><td>'+esc(r.place||'–')+'</td></tr>').join('')+'</tbody></table></div><p class="note">Player names link to the decklist when one was submitted. * placement worked out from match points (3 per win, 1 per draw), with no tiebreakers.</p></section>');
  },
  event(id){
   const e=E.find(x=>x.id===id);if(!e)return views.events();
@@ -178,14 +199,15 @@ function archGroup(rows){const m=new Map();rows.forEach(r=>r.archs.forEach(a=>{i
 const fmtN=x=>Number.isInteger(x)?String(x):x.toFixed(1);
 function group(rows,key){const m=new Map();rows.forEach(r=>{const k=key(r);if(!k)return;if(!m.has(k))m.set(k,[]);m.get(k).push(r)});return [...m].map(([k,rows])=>({k,rows})).sort((a,b)=>b.rows.length-a.rows.length||a.k.localeCompare(b.k))}
 function mode(a){const c={};a.forEach(x=>c[x]=(c[x]||0)+1);return Object.keys(c).sort((x,y)=>c[y]-c[x])[0]||''}
+const dgo=name=>'d-'+esc(encodeURIComponent(name));
 function link(r){return /^https?:\/\//.test(r.url)?'<a href="'+esc(r.url)+'" rel="noopener">'+esc(r.deck)+'</a>':esc(r.deck)}
 function hero(h){$('#hero').innerHTML=h}
 function view(h){$('#view').innerHTML=h}
 const mem={};function get(k,d){try{return localStorage.getItem('clqc-'+k)??d}catch{return mem[k]??d}}function set(k,v){try{localStorage.setItem('clqc-'+k,v)}catch{mem[k]=v}}
 function route(){
- const h=location.hash.slice(1)||'meta',top=h.startsWith('p-')?'players':h.startsWith('e-')?'events':h;
+ const h=location.hash.slice(1)||'meta',top=h.startsWith('p-')?'players':h.startsWith('e-')?'events':h.startsWith('d-')?'decks':h;
  document.querySelectorAll('nav a').forEach(a=>a.dataset.v===top?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
- if(h.startsWith('p-'))views.player(h.slice(2));else if(h.startsWith('e-'))views.event(h.slice(2));else (views[h]||views.meta)();
+ if(h.startsWith('p-'))views.player(h.slice(2));else if(h.startsWith('e-'))views.event(h.slice(2));else if(h.startsWith('d-')){let n=h.slice(2);try{n=decodeURIComponent(n)}catch{}views.deck(n)}else (views[h]||views.meta)();
  if(!route.first)scrollTo(0,0);route.first=false;
 }
 route.first=true;
