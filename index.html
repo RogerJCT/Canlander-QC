@@ -43,7 +43,7 @@ nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visibl
 main{padding-block:24px 48px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.5vw,28px);margin-bottom:20px}
 table{border-collapse:collapse;width:100%}th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
-th{font-size:13px;color:var(--mute);font-weight:600}
+th{font-size:13px;color:var(--mute);font-weight:600}.stack thead th{cursor:pointer;user-select:none;white-space:nowrap}.stack thead th:hover{color:var(--ink,inherit)}.stack th[aria-sort=ascending]::after{content:' ▲'}.stack th[aria-sort=descending]::after{content:' ▼'}
 tbody tr.row{cursor:pointer}tbody tr.row:hover{background:var(--band2)}
 .cut td{border-bottom:3px solid var(--cut)}
 .bars{display:grid;gap:8px}
@@ -109,7 +109,7 @@ const views={
   const rows=Q.filter(q=>q['Season']===season),series=Object.keys(rows[0]||{}).filter(k=>/^[A-Z0-9]+ QP$/.test(k)&&k!=='Total QP');
   const top=rows[0],seeds=rows.filter(q=>/^Qualified/.test(q['Status'])).length;
   const lastQP=rows.map(q=>q['Most recent QP']).sort().pop()||'',recent=rows.filter(q=>q['Most recent QP']===lastQP);
-  hero('<h1>'+esc(season)+' Season</h1><p>Qualifying points from ALT-F4 wins and DDM top 4 finishes, at events with 8 or more players; the top 8 qualify for the Year End. Tiebreakers calculated by GW% then recency.</p><div class="figs"><div><strong>'+esc(top?.['Total QP']||0)+' QP</strong><span>Current leader: '+esc(top?.['Player']||'–')+'</span></div><div><strong>'+(recent.map(q=>esc(q['Player'])).join(', ')||'–')+'</strong><span>Most recent QP recipient(s)'+(lastQP?' · '+fmtDate(lastQP):'')+'</span></div><div><strong>'+rows.length+'</strong><span>players with QP</span></div><div><strong>'+esc(rows.reduce((a,q)=>a+(+q['Total QP']||0),0))+'</strong><span>QP awarded</span></div></div>');
+  hero('<h1>'+esc(season)+' Season</h1><p>Players earn qualifying points (QP) at ALT-F4 and DDM events through the calendar year. The top 8 qualify for the Year End. <a href="#qp-rules">How points work</a></p><div class="figs"><div><strong>'+esc(top?.['Total QP']||0)+' QP</strong><span>Current leader: '+esc(top?.['Player']||'–')+'</span></div><div><strong>'+(recent.map(q=>esc(q['Player'])).join(', ')||'–')+'</strong><span>Most recent QP recipient(s)'+(lastQP?' · '+fmtDate(lastQP):'')+'</span></div><div><strong>'+rows.length+'</strong><span>players with QP</span></div><div><strong>'+esc(rows.reduce((a,q)=>a+(+q['Total QP']||0),0))+'</strong><span>QP awarded</span></div></div>');
   const max=Math.max(1,...rows.map(q=>+q['Total QP']||0));
   const col=k=>SERIES[k.replace(' QP','')]?.[1]||'var(--mute)';
   const chart=rows.slice(0,16).map(q=>({label:q['Rank']+'. '+q['Player'],q,parts:series.map(k=>({v:+q[k]||0,c:col(k),t:k+': '+q[k]}))}));
@@ -117,7 +117,14 @@ const views={
    chart.map((it,i)=>bars([it],max,x=>esc(x.q['Total QP'])+' QP')+(i===seeds-1?'<div style="border-top:3px solid var(--cut);margin:8px 0"></div>':'')).join('')+'</section>'+
    '<section class="panel"><h2>Standings</h2><div class="scroll"><table class="stack"><thead><tr><th>Rank</th><th>Player</th>'+series.map(k=>'<th class="num">'+esc(SERIES[k.replace(' QP','')]?.[0]||k)+'</th>').join('')+'<th class="num">Total</th><th class="num">Avg GW%</th><th>Most recent QP</th></tr></thead><tbody>'+
    rows.map((q,i)=>'<tr class="row'+(i===seeds-1?' cut':'')+'" tabindex="0" data-go="p-'+esc(q['Player ID'])+'"><td>'+esc(q['Rank'])+(/^Qualified/.test(q['Status'])?' <span class="tag" style="background:var(--band)">Seed</span>':'')+'</td><td><b>'+esc(q['Player'])+'</b></td>'+series.map(k=>'<td class="num">'+esc(q[k])+'</td>').join('')+'<td class="num"><b>'+esc(q['Total QP'])+'</b></td><td class="num">'+esc(q['Avg GW%']||'–')+'</td><td class="mute" style="font-size:14px">'+esc(String(q['QP history']).split(' · ')[0])+(q['Most recent QP']?' · '+fmtDate(q['Most recent QP']):'')+'</td></tr>').join('')+'</tbody></table></div>'+
-   (rows.some(q=>/manual|missing/i.test(q['Status']))?'<p class="note">Some ties still need a decision from the organizers.</p>':'')+'</section>');
+   (rows.some(q=>/manual|missing/i.test(q['Status']))?'<p class="note">Some ties still need a decision from the organizers.</p>':'')+'</section>'+
+   '<section class="panel" id="qp-rules"><h2>How points work</h2>'+
+   '<p><b>Which events count.</b> ALT-F4 and DDM events from January to December. An event only awards QP if at least 8 players took part.</p>'+
+   '<p><b>ALT-F4: 1 QP to the winner.</b> The winner is the player with the best match record, counting 3 points per win and 1 per draw. If several players finish undefeated without playing each other (for example two 3-0s), each of them earns 1 QP. If the best record is shared but nobody is undefeated, only the player placed 1st on the event\'s tiebreakers earns the point.</p>'+
+   '<p><b>DDM: points for the top 4.</b> 1st place earns 3 QP, 2nd earns 2 QP, and both semifinal losers (3rd-4th) earn 1 QP.</p>'+
+   '<p><b>Qualifying.</b> The 8 players with the most QP at the end of the season qualify for the Year End.</p>'+
+   '<p><b>Ties.</b> Players tied on QP are ranked by their average game win % (GW%) across the events where they earned QP, using the figures from the tournament app. If that is still tied, or a figure is missing, the player who earned QP most recently ranks higher, then the next most recent, and so on.</p></section>');
+  if(location.hash==='#qp-rules')$('#qp-rules').scrollIntoView();
  },
  meta(){
   const f={s:get('ms','all'),p:get('mp','recent')};if(!['recent','all'].includes(f.p))f.p='recent';
@@ -140,7 +147,7 @@ const views={
   const list=[...P.values()].map(p=>({...p,s:sum(p.rows),ev:new Set(p.rows.map(r=>r.eid)).size,last:p.rows.map(r=>r.date).sort().pop(),qp:Q.find(q=>q['Player ID']===p.id&&q['Season']===seasonYear())})).sort((a,b)=>b.rows.length-a.rows.length||a.name.localeCompare(b.name));
   hero('<h1>'+list.length+' players on record</h1><p>Search for anyone who has played a recorded event. Open a player for their decks, archetype mix and full history.</p>');
   view('<div class="ctl"><input id="q" type="search" placeholder="Search players or decks" aria-label="Search players or decks" autocomplete="off"></div><section class="panel"><div class="scroll"><table class="stack" id="plist"><thead><tr><th>Player</th><th class="num">Events</th><th class="num">Record</th><th class="num">Win %</th><th>Last played</th></tr></thead><tbody></tbody></table></div></section>');
-  const draw=()=>{const t=$('#q').value.trim().toLowerCase();$('#plist tbody').innerHTML=list.filter(p=>!t||p.name.toLowerCase().includes(t)||p.rows.some(r=>r.deck.toLowerCase().includes(t))).map(p=>'<tr class="row" tabindex="0" data-go="p-'+esc(p.id)+'"><td><b>'+esc(p.name)+'</b>'+(p.qp?' <span class="tag" style="background:var(--band)">'+esc(p.qp['Total QP'])+' QP</span>':'')+'</td><td class="num">'+p.ev+'</td><td class="num">'+(p.s.m?p.s.w+'-'+p.s.l+'-'+p.s.d:'–')+'</td><td class="num">'+pct(p.s.w,p.s.m)+'</td><td>'+fmtDate(p.last)+'</td></tr>').join('')||'<tr><td colspan="5" class="mute">No player or deck matches that search.</td></tr>'};
+  const draw=()=>{const t=$('#q').value.trim().toLowerCase();$('#plist tbody').innerHTML=list.filter(p=>!t||p.name.toLowerCase().includes(t)||p.rows.some(r=>r.deck.toLowerCase().includes(t))).map(p=>'<tr class="row" tabindex="0" data-go="p-'+esc(p.id)+'"><td><b>'+esc(p.name)+'</b>'+(p.qp?' <span class="tag" style="background:var(--band)">'+esc(p.qp['Total QP'])+' QP</span>':'')+'</td><td class="num">'+p.ev+'</td><td class="num">'+(p.s.m?p.s.w+'-'+p.s.l+'-'+p.s.d:'–')+'</td><td class="num">'+pct(p.s.w,p.s.m)+'</td><td>'+fmtDate(p.last)+'</td></tr>').join('')||'<tr><td colspan="5" class="mute">No player or deck matches that search.</td></tr>';resort($('#plist'))};
   $('#q').value=get('q','');$('#q').addEventListener('input',e=>{set('q',e.target.value);draw()});draw();
  },
  player(id){
@@ -166,7 +173,7 @@ const views={
   const list=group(R,r=>r.deck).map(d=>({k:d.k,rows:d.rows,s:sum(d.rows),pl:new Set(d.rows.map(r=>r.pid)).size,arch:mode(d.rows.map(r=>r.arch)),col:mode(d.rows.map(r=>r.col)),last:d.rows.map(r=>r.date).sort().pop(),wins:winners(d.rows).length}));
   hero('<h1>'+list.length+' decks on record</h1><p>Every deck name recorded at an event. Open a deck to see who plays it, how it performs and its full history.</p>');
   view('<div class="ctl"><input id="dq" type="search" placeholder="Search decks, archetypes or players" aria-label="Search decks" autocomplete="off"></div><section class="panel"><div class="scroll"><table class="stack" id="dlist"><thead><tr><th>Deck</th><th>Colors</th><th class="num">Entries</th><th class="num">Players</th><th class="num">Record</th><th class="num">Win %</th><th class="num">Wins</th><th>Last played</th></tr></thead><tbody></tbody></table></div><p class="note">Wins counts event wins, including shared first places.</p></section>');
-  const draw=()=>{const t=$('#dq').value.trim().toLowerCase();$('#dlist tbody').innerHTML=list.filter(d=>!t||d.k.toLowerCase().includes(t)||d.arch.toLowerCase().includes(t)||d.rows.some(r=>r.who.toLowerCase().includes(t))).map(d=>'<tr class="row" tabindex="0" data-go="'+dgo(d.k)+'"><td><b>'+esc(d.k)+'</b><div class="mute" style="font-size:13px">'+esc(d.arch)+'</div></td><td>'+pips(d.col)+'</td><td class="num">'+d.rows.length+'</td><td class="num">'+d.pl+'</td><td class="num">'+(d.s.m?d.s.w+'-'+d.s.l+'-'+d.s.d:'–')+'</td><td class="num">'+pct(d.s.w,d.s.m)+'</td><td class="num">'+(d.wins||'–')+'</td><td>'+fmtDate(d.last)+'</td></tr>').join('')||'<tr><td colspan="8" class="mute">No deck matches that search.</td></tr>'};
+  const draw=()=>{const t=$('#dq').value.trim().toLowerCase();$('#dlist tbody').innerHTML=list.filter(d=>!t||d.k.toLowerCase().includes(t)||d.arch.toLowerCase().includes(t)||d.rows.some(r=>r.who.toLowerCase().includes(t))).map(d=>'<tr class="row" tabindex="0" data-go="'+dgo(d.k)+'"><td><b>'+esc(d.k)+'</b><div class="mute" style="font-size:13px">'+esc(d.arch)+'</div></td><td>'+pips(d.col)+'</td><td class="num">'+d.rows.length+'</td><td class="num">'+d.pl+'</td><td class="num">'+(d.s.m?d.s.w+'-'+d.s.l+'-'+d.s.d:'–')+'</td><td class="num">'+pct(d.s.w,d.s.m)+'</td><td class="num">'+(d.wins||'–')+'</td><td>'+fmtDate(d.last)+'</td></tr>').join('')||'<tr><td colspan="8" class="mute">No deck matches that search.</td></tr>';resort($('#dlist'))};
   $('#dq').value=get('dq','');$('#dq').addEventListener('input',e=>{set('dq',e.target.value);draw()});draw();
  },
  deck(name){
@@ -201,14 +208,32 @@ function group(rows,key){const m=new Map();rows.forEach(r=>{const k=key(r);if(!k
 function mode(a){const c={};a.forEach(x=>c[x]=(c[x]||0)+1);return Object.keys(c).sort((x,y)=>c[y]-c[x])[0]||''}
 const dgo=name=>'d-'+esc(encodeURIComponent(name));
 function link(r){return /^https?:\/\//.test(r.url)?'<a href="'+esc(r.url)+'" rel="noopener">'+esc(r.deck)+'</a>':esc(r.deck)}
+// Click a column header to sort a table; click again to reverse. Re-applied when a list redraws.
+function sortKey(td){const t=td.textContent.replace(/\s+/g,' ').trim();if(!t||t==='–')return null;let m;
+ if(m=t.match(/^(\d+)-(\d+)-(\d+)$/))return 1000*m[1]-m[2];
+ if(m=t.match(/^-?\d+(\.\d+)?%?$/))return parseFloat(t);
+ if(m=t.match(/^(\d+)(st|nd|rd|th)\b/))return +m[1];
+ if(/^[A-Z][a-z]{2} \d{1,2}, \d{4}/.test(t))return Date.parse(t.slice(0,12));
+ if(m=t.match(/^(\d+)\b/))return +m[1];
+ return t.toLowerCase()}
+function sortTable(table,col,dir){const tb=table.tBodies[0];if(!tb)return;const rows=[...tb.rows];if(rows.length<2||rows[0].cells.length<=col)return;
+ const k=rows.map((r,i)=>({r,i,v:r.cells[col]?sortKey(r.cells[col]):null}));
+ k.sort((a,b)=>{if(a.v===null||b.v===null)return a.v===b.v?a.i-b.i:a.v===null?1:-1;const na=typeof a.v==='number',nb=typeof b.v==='number';
+  const c=na&&nb?a.v-b.v:na?-1:nb?1:a.v.localeCompare(b.v);return c?c*dir:a.i-b.i});
+ k.forEach(x=>tb.appendChild(x.r));[...table.tHead.rows[0].cells].forEach((th,i)=>th.setAttribute('aria-sort',i===col?(dir>0?'ascending':'descending'):'none'))}
+function resort(table){if(table?.dataset.sc)sortTable(table,+table.dataset.sc,+table.dataset.sd)}
+function headerSort(th){const table=th.closest('table'),col=th.cellIndex,first=/rank|finish|player|deck|event/i.test(th.textContent)?1:-1;
+ const dir=table.dataset.sc==col?-table.dataset.sd:first;table.dataset.sc=col;table.dataset.sd=dir;sortTable(table,col,dir)}
+document.addEventListener('click',e=>{const th=e.target.closest('table.stack thead th');if(th)headerSort(th)});
+document.addEventListener('keydown',e=>{const th=e.target.closest?.('table.stack thead th');if(th&&(e.key==='Enter'||e.key===' ')){e.preventDefault();headerSort(th)}});
 function hero(h){$('#hero').innerHTML=h}
-function view(h){$('#view').innerHTML=h}
+function view(h){$('#view').innerHTML=h;document.querySelectorAll('#view table.stack thead th').forEach(th=>{th.tabIndex=0;th.setAttribute('aria-sort','none')})}
 const mem={};function get(k,d){try{return localStorage.getItem('clqc-'+k)??d}catch{return mem[k]??d}}function set(k,v){try{localStorage.setItem('clqc-'+k,v)}catch{mem[k]=v}}
 function route(){
- const h=location.hash.slice(1)||'meta',top=h.startsWith('p-')?'players':h.startsWith('e-')?'events':h.startsWith('d-')?'decks':h;
+ let h=location.hash.slice(1)||'meta';if(h==='qp-rules')h='standings';const top=h.startsWith('p-')?'players':h.startsWith('e-')?'events':h.startsWith('d-')?'decks':h;
  document.querySelectorAll('nav a').forEach(a=>a.dataset.v===top?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  if(h.startsWith('p-'))views.player(h.slice(2));else if(h.startsWith('e-'))views.event(h.slice(2));else if(h.startsWith('d-')){let n=h.slice(2);try{n=decodeURIComponent(n)}catch{}views.deck(n)}else (views[h]||views.meta)();
- if(!route.first)scrollTo(0,0);route.first=false;
+ if(!route.first&&location.hash!=='#qp-rules')scrollTo(0,0);route.first=false;
 }
 route.first=true;
 document.addEventListener('click',e=>{const t=e.target.closest('[data-go]');if(t&&!e.target.closest('a'))location.hash=t.dataset.go});
