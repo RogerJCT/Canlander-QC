@@ -30,10 +30,11 @@ nav .wrap{display:flex;align-items:center;gap:6px;min-height:56px;flex-wrap:wrap
 nav b{font-family:Outfit,sans-serif;font-size:20px;margin-inline-end:auto;padding-block:8px}
 nav a{text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:600;font-size:15px;min-height:44px;display:inline-flex;align-items:center}
 @media(max-width:520px){nav b{width:100%;padding-bottom:0}nav a{padding:10px 9px}}
+nav .brand{display:flex;align-items:center;gap:10px}.logo{flex:none;width:40px;height:40px;background:currentColor;-webkit-mask:url(logo.png) center/contain no-repeat;mask:url(logo.png) center/contain no-repeat}
 nav a[aria-current=page]{background:#fff;color:var(--band)}
 nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,.row:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 </style>
-<nav><div class="wrap"><b>Canlander QC</b><a href="#meta" data-v="meta">Metagame</a><a href="#players" data-v="players">Players</a><a href="#decks" data-v="decks">Decks</a><a href="#events" data-v="events">Events</a><a href="#standings" data-v="standings">Year End</a></div></nav>
+<nav><div class="wrap"><b class="brand"><span class="logo" role="img" aria-label="Canlander Québec logo"></span>Canlander QC</b><a href="#meta" data-v="meta">Metagame</a><a href="#players" data-v="players">Players</a><a href="#decks" data-v="decks">Decks</a><a href="#events" data-v="events">Events</a><a href="#standings" data-v="standings">Year End</a></div></nav>
 
 <style>
 .hero{background:var(--band);color:#fff;padding-block:28px 36px}
